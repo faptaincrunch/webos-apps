@@ -1,14 +1,6 @@
 {
   "packages": [
     {
-      "id": "com.faptaincrunch.iptv",
-      "title": "IPTV Guide",
-      "iconUri": "https://raw.githubusercontent.com/faptaincrunch/iptv-guide/main/assets/icon130.png",
-      "manifestUrl": "https://raw.githubusercontent.com/faptaincrunch/iptv-guide/main/homebrew/com.faptaincrunch.iptv.manifest.json",
-      "fullDescriptionUrl": "https://raw.githubusercontent.com/faptaincrunch/iptv-guide/main/homebrew/description.html",
-      "shortDescription": "webOS IPTV Player, modified to open to the program guide and start faster."
-    },
-    {
       "id": "com.faptaincrunch.luma",
       "title": "Luma Minimal",
       "iconUri": "https://raw.githubusercontent.com/faptaincrunch/luma-minimal/main/homebrew/icon.png",

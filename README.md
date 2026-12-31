@@ -4,7 +4,6 @@ One Homebrew Channel link for my LG TV apps:
 
 `https://raw.githubusercontent.com/faptaincrunch/webos-apps/main/apps.json`
 
-- [IPTV Guide](https://github.com/faptaincrunch/iptv-guide)
 - [Luma Minimal](https://github.com/faptaincrunch/luma-minimal)
 - [LGIPTV in English](lgiptv)
 
