@@ -12,7 +12,7 @@ def icone():
     # Fundo liso: o atalho do MonsLuma pinta a volta com a mesma cor e o quadrado some.
     im = Image.new('RGB', (L, L), '#0b0f18')
     # A marca: mesma forma do logotipo (caixa 46x46), com o triângulo branco dentro.
-    k, x0, y0 = 31, L/2 - 25.2*31, 20
+    k, x0, y0 = 28, L/2 - 25.2*28, 190
     p = lambda pts: [(x0 + x*k, y0 + y*k) for x, y in pts]
     forma = p(curva((7, 7), (7, 2), (13, 5)) + curva((39, 19), (45, 23), (39, 27)) + curva((13, 41), (7, 44), (7, 39)))
     masc = Image.new('L', (L, L)); ImageDraw.Draw(masc).polygon(forma, fill=255)
@@ -25,13 +25,14 @@ def icone():
     im.paste(cor.resize((L, L)), (0, 0), masc)
     d = ImageDraw.Draw(im)
     d.polygon(p([(14, 14), (30, 23), (14, 32)]), fill='white')
+    # Small enough to stay clear of the rounded corners a launcher gives the icon.
     # O nome, com as letras juntas como no topo do app.
-    f = ImageFont.truetype(str(raiz / 'assets/fonts/inter-b.ttf'), 470)
-    junta = 10
+    f = ImageFont.truetype(str(raiz / 'assets/fonts/inter-b.ttf'), 290)
+    junta = 7
     larg = sum(f.getlength(c) + junta for c in 'LGIPTV') - junta
     x = (L - larg) / 2
     for i, c in enumerate('LGIPTV'):
-        d.text((x, 1915), c, font=f, fill='white' if i < 2 else '#ff3866', anchor='ls', stroke_width=10, stroke_fill='white' if i < 2 else '#ff3866')
+        d.text((x, 1735), c, font=f, fill='white' if i < 2 else '#ff3866', anchor='ls', stroke_width=5, stroke_fill='white' if i < 2 else '#ff3866')
         x += f.getlength(c) + junta
     return im
 
