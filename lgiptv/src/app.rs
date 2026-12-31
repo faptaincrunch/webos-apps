@@ -197,6 +197,7 @@ impl App {
             .unwrap_or_default();
         self.info.clear();
         self.epg = Default::default();
+        self.restore_epg();
         self.asked.clear();
         let tab = self.home.tab;
         self.home = Default::default();

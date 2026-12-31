@@ -57,6 +57,8 @@ pub struct Guide {
     panel: Option<Panel>,
     kbd: Option<Kbd>,
     num: (String, f64),
+    /// First row while the pointer moves, so the list holds still under it.
+    top: Option<usize>,
 }
 const PREVIEW: R = r(80.0, 56.0, 480.0, 270.0);
 
@@ -65,7 +67,7 @@ impl App {
         if self.home.live.is_none() {
             return self.say("Wait for the channels to load.");
         }
-        let mut g = Guide { list: vec![], cur: self.home.chan, y: 1, x: 0, off: 0, query: String::new(), on: None, open: false, state: String::new(), tries: 0, epg_at: self.t + 0.25, panel: None, kbd: None, num: Default::default() };
+        let mut g = Guide { list: vec![], cur: self.home.chan, y: 1, x: 0, off: 0, query: String::new(), on: None, open: false, state: String::new(), tries: 0, epg_at: self.t + 0.25, panel: None, kbd: None, num: Default::default(), top: None };
         g.fill(self);
         g.on = g.list.get(g.cur).cloned();
         self.pages.push(Page::Guide(Box::new(g)))
@@ -100,6 +102,7 @@ impl Guide {
         if self.list.is_empty() {
             self.y = 0
         }
+        self.top = None;
         self.epg_at = a.t + 0.25
     }
     pub fn point(&mut self, y: usize, x: usize) -> bool {
@@ -119,6 +122,7 @@ impl Guide {
             (self.y, self.x) = (0, x)
         } else {
             m = self.y == 0 || self.cur != x;
+            self.top = Some(self.start());
             (self.y, self.cur) = (1, x)
         }
         m
@@ -134,9 +138,12 @@ impl Guide {
         if let Some(i) = self.list.iter().position(|x| x.id == c.id) {
             self.cur = i
         }
+        self.top = None;
         self.on = Some(c);
         self.open = alive;
         self.y = 1;
+        self.tries = 0;
+        self.state = if alive { "on" } else { "Loading…" }.into();
         if alive {
             a.media.place(0, PREVIEW)
         }
@@ -176,6 +183,7 @@ impl Guide {
                 a.dirty = true
             }
         }
+        a.fill_epg(&self.list, self.start(), ROWS);
         if self.epg_at > 0.0 && a.t >= self.epg_at {
             self.epg_at = 0.0;
             let s = self.start();
@@ -213,13 +221,16 @@ impl Guide {
         a.adopt_live(list, i, self.state == "on")
     }
     fn start(&self) -> usize {
-        window(self.cur, self.list.len(), ROWS, 2)
+        self.top.unwrap_or_else(|| window(self.cur, self.list.len(), ROWS, 2)).min(self.list.len().saturating_sub(ROWS))
     }
     fn go(&mut self, a: &mut App, n: usize) {
         self.cur = n.min(self.list.len().max(1) - 1);
         self.epg_at = a.t + 0.25
     }
     pub fn key(&mut self, a: &mut App, k: Key) -> bool {
+        if k != Key::Ok {
+            self.top = None
+        }
         if self.kbd.is_some() {
             self.kbd_key(a, k);
             return true;
@@ -281,7 +292,14 @@ impl Guide {
             (Key::Ok, 0) => self.bar(a, self.x),
             (Key::Ok | Key::Play, _) => {
                 let same = self.on.as_ref().map(|c| &c.id) == self.list.get(self.cur).map(|c| &c.id);
-                if same && self.state == "on" { self.full(a) } else { self.tune(a) }
+                if !(same && self.state == "on") {
+                    // Not the picture in the preview: full screen opens this channel itself.
+                    let Some(c) = self.list.get(self.cur).cloned() else { return true };
+                    self.on = Some(c);
+                    self.tries = 0;
+                    self.state = "Loading…".into()
+                }
+                self.full(a)
             }
             _ => {}
         }
@@ -528,6 +546,7 @@ impl Guide {
             d.hit(b, 1, i);
             let g = a.epg_of(&c.id);
             d.clip(Some(r(sx, y, sw, 72.0)));
+            d.hit(r(sx, y, sw, 72.0), 1, i);
             // O fundo vai sempre de ponta a ponta: falha na programação não vira buraco.
             d.rect(r(sx, y, sw, 72.0), 10.0, 0x111824ff);
             match g.as_ref().filter(|g| !g.is_empty()) {
@@ -560,7 +579,7 @@ impl Guide {
             d.text(if self.query.is_empty() { "No channels in this list. Open Channels to choose another." } else { "No channels found. Press Back to clear the search." }, 80.0, 420.0, 22.0, W::R, DIM, A::L, 1200.0);
         }
         d.text(&format!("{} / {}", (self.cur + 1).min(self.list.len()), self.list.len()), 1520.0, 878.0, 16.0, W::R, 0xacb4c6ff, A::R, 200.0);
-        d.text("OK: preview · OK again: full screen · Left/Right: time · Red: favorite · Green: options · Blue: multiview", 80.0, 878.0, 16.0, W::R, 0x8c96a8ff, A::L, 1200.0);
+        d.text("OK: full screen · Left/Right: time · Red: favorite · Green: options · Blue: multiview", 80.0, 878.0, 16.0, W::R, 0x8c96a8ff, A::L, 1200.0);
         if let Some(p) = &self.panel {
             d.hits.clear();
             d.rect(SCREEN, 0.0, 0x00040ab3);

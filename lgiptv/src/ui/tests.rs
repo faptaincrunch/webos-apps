@@ -396,6 +396,15 @@ fn ao_vivo_favoritos_guia_e_multiview() {
     t.k(&[Ok]);
     assert!(t.a.player.is_some());
     assert_eq!(n(&t), before, "tela cheia usa o mesmo vídeo");
+    // Another channel: one press is enough.
+    t.k(&[Back, Down, Ok]);
+    assert_eq!(t.pl().channel().unwrap().name, "Canal 2");
+    assert_eq!(n(&t), before + 1);
+    t.wait(1.0);
+    t.k(&[Back, Up, Ok]);
+    t.wait(1.0);
+    let before = before + 2;
+    assert_eq!(n(&t), before);
     t.k(&[Down]);
     t.wait(1.0);
     assert_eq!(t.pl().channel().unwrap().name, "Canal 2");
@@ -518,4 +527,31 @@ fn a_fresh_launch_opens_the_guide() {
     t.a.open_start();
     t.wait(0.5);
     assert!(t.a.pages.is_empty() && t.a.home.tab == 0);
+}
+#[test]
+fn the_guide_fills_ahead_and_survives_a_restart() {
+    let mut t = start();
+    t.a.open_start();
+    t.until("all 60 channels without scrolling", |a| (1..=60).all(|i| a.epg_of(&i.to_string()).is_some_and(|g| !g.is_empty())));
+    t.wait(6.0);
+    let st = t.a.st.clone();
+    t.until("saved", |a| a.st.cache_get(&format!("iptv_guide_v1:{}", a.scope()), 60_000).is_some());
+    // The server is down on the next launch: the saved guide is there from the first frame.
+    let t = boot(st, Arc::new(AtomicBool::new(false)), "");
+    assert!((1..=60).all(|i| t.a.epg_of(&i.to_string()).is_some_and(|g| !g.is_empty())));
+}
+#[test]
+fn clicking_a_show_plays_it_full_screen() {
+    let mut t = start();
+    t.a.open_start();
+    t.until("guide", |a| a.epg_of("5").is_some());
+    t.wait(1.0);
+    // Fifth row, in the timeline. Hovering must not scroll the list away from the pointer.
+    for x in [900.0, 910.0, 920.0] {
+        t.see();
+        t.a.pointer(&t.d, x, 382.0 + 80.0 * 4.0 + 36.0, false);
+    }
+    t.see();
+    t.a.pointer(&t.d, 920.0, 382.0 + 80.0 * 4.0 + 36.0, true);
+    assert_eq!(t.pl().channel().unwrap().name, "Canal 5");
 }

@@ -177,6 +177,19 @@ impl Xmltv {
         Some(x)
     }
 }
+/// Short guides as JSON, for the disk cache.
+pub fn pack(l: &[(String, Guide)]) -> String {
+    json!(l.iter().map(|(k, g)| json!([k, g.iter().map(|p| json!([p.title, p.desc, p.start, p.stop, p.archive])).collect::<Vec<_>>()])).collect::<Vec<_>>()).to_string()
+}
+/// Channels whose saved guide still covers `t`.
+pub fn unpack(b: &[u8], t: i64) -> Vec<(String, Vec<Prog>)> {
+    type Row = (String, String, i64, i64, bool);
+    let l: Vec<(String, Vec<Row>)> = serde_json::from_slice(b).unwrap_or_default();
+    l.into_iter()
+        .map(|(k, g)| (k, g.into_iter().map(|(title, desc, start, stop, archive)| Prog { title, desc, start, stop, archive }).collect::<Vec<_>>()))
+        .filter(|(_, g)| g.iter().any(|p| p.start <= t && p.stop > t))
+        .collect()
+}
 /// Baixa o XMLTV (aceita .gz) ou usa o de até 12 horas atrás.
 pub fn load(c: &Ctx, url: &str) -> Result<Xmltv, String> {
     let key = format!("iptv_xmltv_cache:{}", crate::util::djb2(url));

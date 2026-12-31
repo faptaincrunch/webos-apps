@@ -71,7 +71,13 @@ pub struct Epg {
     asked: HashSet<String>,
     pub xml: Option<Arc<epg::Xmltv>>,
     xml_asked: bool,
+    /// When to save the short guides to disk; 0 = nothing new.
+    save_at: f64,
 }
+/// Guide requests running at once while filling in the background; one worker stays free.
+const FILL: usize = 4;
+/// Channels filled above and below the ones on screen.
+const AROUND: usize = 60;
 
 pub fn title(e: &Value) -> String {
     let n = [e.s("series_name"), e.s("name"), e.s("title")].into_iter().find(|x| !x.is_empty()).unwrap_or("Untitled".into());
@@ -597,8 +603,49 @@ impl App {
             if a.era == era {
                 a.epg.asked.remove(&key);
                 a.epg.map.insert(key, (a.t, Arc::new(r.unwrap_or_default())));
+                a.epg.save_at = a.t + 4.0
             }
         })
+    }
+    /// Loads the guide for the rows on screen first, then for the ones around them,
+    /// so scrolling finds it ready. Runs on every tick and restarts from wherever the list is.
+    pub fn fill_epg(&mut self, list: &[Chan], start: usize, rows: usize) {
+        let (t, clock) = (self.t, now());
+        let end = (start + rows).min(list.len());
+        let near = (0..AROUND).flat_map(|i| [Some(end + i), start.checked_sub(i + 1)]).flatten();
+        for c in (start..end).chain(near).filter_map(|i| list.get(i)) {
+            if self.epg.asked.len() >= FILL {
+                break;
+            }
+            let need = self.epg.map.get(&c.id).is_none_or(|(at, g)| match g.last() {
+                Some(p) => t - at >= 600.0 && p.stop < clock + 3 * 3600,
+                None => t - at >= 3600.0,
+            });
+            if need {
+                self.ask_epg(c, false)
+            }
+        }
+        if self.epg.save_at > 0.0 && t >= self.epg.save_at && self.epg.asked.is_empty() {
+            self.epg.save_at = 0.0;
+            self.save_epg()
+        }
+    }
+    fn epg_key(&self) -> String {
+        format!("iptv_guide_v1:{}", self.scope())
+    }
+    fn save_epg(&self) {
+        let mut l: Vec<(String, f64, Guide)> = self.epg.map.iter().filter(|(k, x)| !k.starts_with('*') && !x.1.is_empty()).map(|(k, x)| (k.clone(), x.0, x.1.clone())).collect();
+        l.sort_by(|a, b| b.1.total_cmp(&a.1));
+        l.truncate(400);
+        let (st, key) = (self.st.clone(), self.epg_key());
+        self.jobs.run(move || st.cache_put(&key, epg::pack(&l.into_iter().map(|x| (x.0, x.2)).collect::<Vec<_>>()).as_bytes()), |_, _| {})
+    }
+    /// The guide from the last run shows right away; rows on screen are then refreshed.
+    pub fn restore_epg(&mut self) {
+        let Some(b) = self.st.cache_get(&self.epg_key(), 12 * crate::catalog::H) else { return };
+        for (k, g) in epg::unpack(&b, now()) {
+            self.epg.map.insert(k, (self.t - 600.0, Arc::new(g)));
+        }
     }
 
     // ---- ajustes ----
