@@ -279,6 +279,7 @@ impl App {
             return;
         }
         self.setup = None;
+        self.guide_due = false;
         let (cw, wl, cwi) = (std::mem::take(&mut self.home.cw), std::mem::take(&mut self.home.wl), std::mem::take(&mut self.home.cwi));
         let req = self.home.req + 1;
         self.home = Home { tab: i, x: matches!(i, 2 | 3) as usize, y: 1, cw, wl, cwi, req, mode: "all".into(), ..Default::default() };
@@ -374,7 +375,11 @@ impl App {
         self.home.status.clear();
         self.live_menu();
         let favs = self.home.live.as_ref().is_some_and(|l| !lib::fav_channels(&self.st, &l.chans).is_empty());
-        self.set_live(if favs { "favs" } else { "all" }, false)
+        self.set_live(if favs { "favs" } else { "all" }, false);
+        // Only if the person hasn't moved on while the channels loaded.
+        if std::mem::take(&mut self.guide_due) && self.home.tab == 1 && self.home.drawer.is_none() && self.pages.is_empty() && self.player.is_none() {
+            self.open_guide()
+        }
     }
     pub fn live_menu(&mut self) {
         let Some(l) = self.home.live.clone() else { return };

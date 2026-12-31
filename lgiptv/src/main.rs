@@ -164,6 +164,7 @@ fn run() -> Result<(), String> {
                 eprintln!("dados da versão anterior: {n} itens importados")
             }
             let mut a = App::new(st, Box::new(Sim::new(1430.0)), wake, ext);
+            a.open_start();
             let mut d = letters.join().map_err(|_| "Couldn't load the fonts.")?;
             d.begin(scale);
             a.draw(&mut d);

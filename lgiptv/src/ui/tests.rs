@@ -499,3 +499,23 @@ fn green_opens_the_guide_from_live() {
     t.k(&[Green]);
     assert!(matches!(t.a.pages.last(), Some(crate::ui::Page::Guide(_))));
 }
+#[test]
+fn a_fresh_launch_opens_the_guide() {
+    let guide = |a: &App| matches!(a.pages.last(), Some(crate::ui::Page::Guide(_)));
+    let mut t = start();
+    t.a.open_start();
+    t.until("guide", guide);
+    t.k(&[Back]);
+    assert!(t.a.pages.is_empty() && t.a.home.tab == 1, "Back leaves the guide for Live");
+    // Moving on while the channels load cancels it.
+    let mut t = start();
+    t.a.open_start();
+    t.a.open_tab(2);
+    t.wait(1.0);
+    assert!(t.a.pages.is_empty() && t.a.home.tab == 2);
+    // No playlist yet: Home, with its set up button.
+    let mut t = boot(temp(), Arc::new(AtomicBool::new(false)), "");
+    t.a.open_start();
+    t.wait(0.5);
+    assert!(t.a.pages.is_empty() && t.a.home.tab == 0);
+}

@@ -134,6 +134,8 @@ pub struct App {
     pub hidden: bool,
     pub setup: Option<Result<crate::setup::Server, String>>,
     pub version: &'static str,
+    /// The guide opens as soon as the channels arrive.
+    pub guide_due: bool,
 }
 
 impl App {
@@ -169,9 +171,17 @@ impl App {
             hidden: false,
             setup: None,
             version: env!("CARGO_PKG_VERSION"),
+            guide_due: false,
         };
         a.reload();
         a
+    }
+    /// First screen of a fresh launch: the guide, or Home when no playlist is set up.
+    pub fn open_start(&mut self) {
+        if self.ctx.is_some() {
+            self.open_tab(1);
+            self.guide_due = true
+        }
     }
     /// Relê o perfil ativo. Chamado ao abrir e quando a lista muda.
     pub fn reload(&mut self) {
