@@ -282,7 +282,10 @@ impl Guide {
             (Key::Up, _) => self.go(a, self.cur - 1),
             (Key::Down, 0) if !self.list.is_empty() => self.y = 1,
             (Key::Down, 0) => {}
+            // Past the last channel the list starts over. Up from the first one still reaches the buttons.
+            (Key::Down | Key::ChDown, _) if self.cur + 1 >= self.list.len() => self.go(a, 0),
             (Key::Down, _) => self.go(a, self.cur + 1),
+            (Key::ChUp, _) if self.cur == 0 => self.go(a, self.list.len()),
             (Key::ChUp, _) => self.go(a, self.cur.saturating_sub(ROWS)),
             (Key::ChDown, _) => self.go(a, self.cur + ROWS),
             (Key::Left, 0) => self.x = self.x.saturating_sub(1),

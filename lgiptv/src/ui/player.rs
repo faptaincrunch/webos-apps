@@ -768,16 +768,21 @@ impl App {
         }
         p.state = State::Failed(msg);
         (p.menu, p.scrub, p.focus) = (None, None, F::Play);
+        // A live channel is not opened once more just to explain the failure:
+        // with a limit of one stream, that would cut off whatever plays next.
+        if p.is_live() {
+            return;
+        }
         // Confere no provedor de quem é a falha, para dizer a coisa certa na tela.
-        let (id, live, net) = (p.id, p.is_live(), self.net.clone());
+        let (id, net) = (p.id, self.net.clone());
         let Some(u) = p.urls.iter().find(|u| u.contains(".m3u8")).or(p.urls.first()).cloned() else { return };
         self.jobs.run(
-            move || provider_fault(&net, &u, live),
+            move || provider_fault(&net, &u),
             move |a, r| {
                 eprintln!("player: provedor {}", r.as_deref().unwrap_or("responde"));
                 a.with_player(id, |p, _| {
                     if let (State::Failed(m), Some(r)) = (&mut p.state, r) {
-                        *m = format!("Your provider isn't delivering this {} right now ({r}).", if live { "channel" } else { "video" })
+                        *m = format!("Your provider isn't delivering this video right now ({r}).")
                     }
                 })
             },
@@ -1680,24 +1685,22 @@ fn hls_join(base: &str, x: &str) -> String {
     }
 }
 /// O que o provedor entrega de errado; vazio se a lista e o primeiro pedaço respondem.
-fn provider_fault(net: &crate::net::Net, url: &str, live: bool) -> Option<String> {
+fn provider_fault(net: &crate::net::Net, url: &str) -> Option<String> {
     use crate::net::Err::Status;
     let mut u = url.to_string();
     for step in 0..3 {
         let hls = u.contains(".m3u8");
         match net.bytes(&u, 8, 4_000_000) {
-            Err(Status(n)) => return Some(format!("erro {n}")),
+            Err(Status(n)) => return Some(format!("error {n}")),
             Ok(b) if hls => {
                 let t = String::from_utf8_lossy(&b);
                 eprintln!("player: lista {step}: {} pedaços, codecs {:?}", t.matches("#EXTINF").count(), t.split("CODECS=\"").nth(1).and_then(|c| c.split('"').next()));
-                let Some(l) = t.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.starts_with('#')) else {
-                    return live.then(|| "no stream".into());
-                };
+                let l = t.lines().map(str::trim).rfind(|l| !l.is_empty() && !l.starts_with('#'))?;
                 u = hls_join(&u, l)
             }
             Ok(b) => {
                 eprintln!("player: pedaço com {} bytes, mpeg-ts {}", b.len(), b.first() == Some(&0x47));
-                return (live && b.is_empty()).then(|| "empty video".into());
+                return None;
             }
             Err(_) => return None,
         }

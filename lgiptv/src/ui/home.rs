@@ -608,12 +608,12 @@ impl App {
         })
     }
     /// Loads the guide for the rows on screen first, then for the ones around them,
-    /// so scrolling finds it ready. Runs on every tick and restarts from wherever the list is.
+    /// so scrolling finds it ready, also when it wraps to the top. Runs on every tick and restarts from wherever the list is.
     pub fn fill_epg(&mut self, list: &[Chan], start: usize, rows: usize, busy: bool) {
         let (t, clock) = (self.t, now());
         let end = (start + rows).min(list.len());
         // A channel that is opening gets the connection first.
-        let near = (0..if busy { 0 } else { AROUND }).flat_map(|i| [Some(end + i), start.checked_sub(i + 1)]).flatten();
+        let near = (0..if busy { 0 } else { AROUND }).flat_map(|i| [Some((end + i) % list.len().max(1)), start.checked_sub(i + 1)]).flatten();
         for c in (start..end).chain(near).filter_map(|i| list.get(i)) {
             if self.epg.asked.len() >= FILL {
                 break;

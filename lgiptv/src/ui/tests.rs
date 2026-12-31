@@ -605,3 +605,33 @@ fn the_preview_goes_full_screen_while_it_loads() {
     assert!(t.pl().state == State::Playing && t.pl().aired);
     assert_eq!(opens(&t), n);
 }
+#[test]
+fn the_guide_starts_over_after_the_last_channel() {
+    let mut t = start();
+    t.a.open_start();
+    t.until("guide", |a| a.epg_of("5").is_some());
+    t.wait(1.0);
+    let at = |t: &T| match t.a.pages.last() {
+        Some(crate::ui::Page::Guide(g)) => (g.y, g.cur),
+        _ => panic!("no guide"),
+    };
+    let last = t.a.home.chans.len() - 1;
+    assert_eq!(at(&t), (1, 0));
+    for i in 1..=last {
+        t.k(&[Down]);
+        assert_eq!(at(&t), (1, i));
+    }
+    t.k(&[Down]);
+    assert_eq!(at(&t), (1, 0));
+    // The page buttons stop at each end first, then wrap.
+    t.k(&[ChUp]);
+    assert_eq!(at(&t), (1, last));
+    t.k(&[ChUp, ChDown]);
+    assert_eq!(at(&t), (1, last));
+    t.k(&[ChDown]);
+    assert_eq!(at(&t), (1, 0));
+    // Up from the first channel still reaches the buttons above the list.
+    t.k(&[Up]);
+    assert_eq!(at(&t).0, 0);
+    t.see();
+}
