@@ -115,6 +115,8 @@ pub struct Player {
     /// Live: when the picture started after the last open, 0 while it hasn't.
     pub(super) since: f64,
     pub(super) drops: usize,
+    /// Why the last drop happened, shown while reconnecting.
+    why: String,
     series: Option<(Arc<Series>, Item, usize, usize)>,
     pub pos: f64,
     pub dur: f64,
@@ -190,6 +192,7 @@ impl Player {
             aired: false,
             since: 0.0,
             drops: 0,
+            why: String::new(),
             series: None,
             pos: 0.0,
             dur: 0.0,
@@ -733,6 +736,7 @@ impl App {
             return self.player_failed(msg);
         };
         p.drops += 1;
+        p.why = format!("{msg} {} · try {}", if p.urls[p.ui].contains(".m3u8") { "HLS" } else { "MPEG-TS" }, p.drops);
         // Three in a row without luck: the other format may still work.
         if p.drops > 3 && p.since == 0.0 {
             p.ui = (p.ui + 1) % p.urls.len()
@@ -1436,6 +1440,9 @@ impl App {
         match &p.state {
             State::Loading => {
                 d.text(if p.aired { "Reconnecting…" } else { "Loading…" }, 800.0, 450.0, 26.0, W::M, WHITE, A::C, 600.0);
+                if p.aired {
+                    d.text(&p.why, 800.0, 500.0, 20.0, W::R, DIM, A::C, 1200.0);
+                }
             }
             State::Failed(e) => {
                 d.text(if p.is_live() { "Couldn't open this channel" } else { "Couldn't play this" }, 800.0, 400.0, 38.0, W::B, WHITE, A::C, 1200.0);

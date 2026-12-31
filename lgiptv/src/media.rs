@@ -60,6 +60,23 @@ pub trait Backend: Send {
     }
 }
 
+/// The error in a message from the TV's player. Right after opening, some TVs send
+/// `errorCode 0, "No Error"`, which is not a failure.
+#[cfg_attr(not(target_arch = "arm"), allow(dead_code))]
+pub fn fault(v: &serde_json::Value) -> Option<i64> {
+    use crate::util::J;
+    let e = v.get("error")?;
+    let c = if e.get("errorCode").is_some() { e.n("errorCode") as i64 } else { -1 };
+    (c != 0).then_some(c)
+}
+#[test]
+fn no_error_is_not_a_failure() {
+    use serde_json::json;
+    assert_eq!(fault(&json!({"error": {"errorCode": 0, "errorText": "No Error"}})), None);
+    assert_eq!(fault(&json!({"error": {"errorCode": 601}})), Some(601));
+    assert_eq!(fault(&json!({"error": {}})), Some(-1));
+    assert_eq!(fault(&json!({"playing": {}})), None);
+}
 /// Player simulado. `ruim` na URL provoca erro.
 #[derive(Default)]
 pub struct Sim {

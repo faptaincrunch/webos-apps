@@ -1,7 +1,7 @@
 //! Partes que só existem na TV: barramento Luna, ciclo de vida e o player de hardware da LG
 //! (`com.webos.media`), desenhado numa janela atrás da interface.
 use crate::dl::{R, SCREEN};
-use crate::media::{Backend, Ev, Open, Track};
+use crate::media::{Backend, Ev, Open, Track, fault};
 use crate::util::J;
 use libc::{c_char, c_int, c_ulong, c_void};
 use serde_json::{Value, json};
@@ -352,12 +352,11 @@ fn event(g: &mut Shared, v: &Value) {
             g.ev.push(e)
         }
     }
-    if let Some(e) = v.get("error") {
-        let c = e.n("errorCode") as i64;
+    if let Some(c) = fault(v) {
         eprintln!("player: erro {c}");
         g.ev.push(Ev::Error(match c {
-            100..=199 => "The TV couldn't decode this video.".into(),
-            200..=299 => "The server didn't respond. Check your internet and your playlist.".into(),
+            100..=199 => format!("The TV couldn't decode this video (code {c})."),
+            200..=299 => format!("The server didn't respond. Check your internet and your playlist (code {c})."),
             _ => format!("The TV rejected this video (code {c})."),
         }))
     }
@@ -409,7 +408,7 @@ fn load(bus: Bus, wake: Wake, sh: Arc<Mutex<Shared>>, gate: Gated, url: String, 
                 unload(&b2, &mine, &gate)
             };
             // PLEX is only a way around extra connections: a TV that refuses it gets the usual transport.
-            if opt.s("mediaTransportType") == "PLEX" && !g.moved && (v.get("error").is_some() || v.get("endOfStream").is_some()) {
+            if opt.s("mediaTransportType") == "PLEX" && !g.moved && (fault(&v).is_some() || v.get("endOfStream").is_some()) {
                 eprintln!("player: reabrindo sem PLEX");
                 g.fell = true;
                 let mut o = opt.clone();
@@ -418,7 +417,7 @@ fn load(bus: Bus, wake: Wake, sh: Arc<Mutex<Shared>>, gate: Gated, url: String, 
             }
             // "Resource Allocation Error": a TV reserva mal o decodificador em tamanhos incomuns (1280×960).
             // Com o limite Full HD ela aceita. Não vale como padrão: poderia limitar vídeos 4K.
-            if v.get("error").is_some_and(|e| e.n("errorCode") as i64 == 601) && opt.get("adaptiveStreaming").is_none() {
+            if fault(&v) == Some(601) && opt.get("adaptiveStreaming").is_none() {
                 eprintln!("player: reabrindo com limite Full HD");
                 let mut o = opt.clone();
                 o["adaptiveStreaming"] = json!({"maxWidth": 1920, "maxHeight": 1080, "maxFrameRate": 60});
