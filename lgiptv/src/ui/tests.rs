@@ -486,7 +486,9 @@ fn canal_que_cai_ou_vem_vazio() {
     assert!(opens(&t) == n + 1 && t.pl().state == State::Playing);
     // Vazio desde o começo: depois das tentativas, avisa.
     for _ in 0..3 {
-        t.a.player.as_mut().unwrap().state = State::Loading;
+        let p = t.a.player.as_mut().unwrap();
+        // As a channel that never showed a picture.
+        (p.state, p.aired) = (State::Loading, false);
         t.a.player_event(0, Ev::Ended)
     }
     assert!(matches!(t.pl().state, State::Failed(_)));
@@ -496,8 +498,39 @@ fn canal_que_cai_ou_vem_vazio() {
     t.wait(2.0);
     let n = opens(&t);
     t.a.page_event(0, Ev::Ended);
-    t.wait(1.0);
+    t.wait(1.5);
     assert_eq!(opens(&t), n + 1);
+}
+#[test]
+fn a_channel_that_drops_keeps_trying_on_the_same_format() {
+    let mut t = start();
+    t.step(0.1);
+    t.a.open_tab(1);
+    t.until("canais", |a| !a.home.chans.is_empty());
+    t.k(&[Ok]);
+    t.wait(1.0);
+    let ui = t.pl().ui;
+    assert!(t.pl().aired && t.pl().urls.len() == 2);
+    // One error after playing: same address, and it comes back.
+    t.a.player_event(0, Ev::Error("x".into()));
+    assert!(t.pl().state == State::Loading && t.pl().ui == ui);
+    t.wait(1.5);
+    assert!(t.pl().state == State::Playing && t.pl().ui == ui && t.pl().drops == 1);
+    // A steady run starts the count over.
+    t.wait(31.0);
+    t.a.player_event(0, Ev::Ended);
+    assert_eq!(t.pl().drops, 1);
+    // A long outage: waits grow, the other format gets a turn, and it finally says so.
+    for n in 2..=8 {
+        let p = t.a.player.as_mut().unwrap();
+        p.since = 0.0;
+        t.a.player_event(0, Ev::Error("x".into()));
+        assert!(t.pl().state == State::Loading && t.pl().drops == n);
+        assert_eq!(t.pl().ui == ui, n < 4 || n % 2 == 1);
+    }
+    t.a.player.as_mut().unwrap().since = 0.0;
+    t.a.player_event(0, Ev::Error("x".into()));
+    assert!(matches!(t.pl().state, State::Failed(_)));
 }
 #[test]
 fn green_opens_the_guide_from_live() {
@@ -554,4 +587,21 @@ fn clicking_a_show_plays_it_full_screen() {
     t.see();
     t.a.pointer(&t.d, 920.0, 382.0 + 80.0 * 4.0 + 36.0, true);
     assert_eq!(t.pl().channel().unwrap().name, "Canal 5");
+}
+#[test]
+fn the_preview_goes_full_screen_while_it_loads() {
+    let mut t = start();
+    t.a.open_start();
+    t.until("guide", |a| a.epg_of("5").is_some());
+    t.wait(1.0);
+    let opens = |t: &T| t.a.media.history().iter().filter(|l| l.starts_with("open")).count();
+    let n = opens(&t);
+    t.a.page_event(0, Ev::Buffering(true));
+    t.see();
+    t.a.pointer(&t.d, 300.0, 180.0, true);
+    // Full screen at once, on the stream that was already opening.
+    assert!(t.a.player.is_some() && t.pl().state == State::Loading);
+    t.wait(0.5);
+    assert!(t.pl().state == State::Playing && t.pl().aired);
+    assert_eq!(opens(&t), n);
 }

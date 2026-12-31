@@ -243,8 +243,44 @@ struct Shared {
     audio: Vec<Track>,
     subs: Vec<Track>,
     t0: Option<std::time::Instant>,
+    /// The load call was made; until its answer there is no id to close.
+    asked: bool,
+    /// The picture has moved.
+    moved: bool,
+    /// PLEX was refused and the usual transport took over.
+    fell: bool,
+}
+/// The TV answers `unload` once it has let go of the old video. The next one waits for that,
+/// so a provider that allows one connection never sees two.
+#[derive(Default)]
+struct Gate {
+    busy: usize,
+    at: Option<std::time::Instant>,
+    next: Vec<Box<dyn FnOnce() + Send>>,
+}
+type Gated = Arc<Mutex<Gate>>;
+fn hold(g: &Gated) {
+    let mut g = g.lock().unwrap();
+    g.busy += 1;
+    g.at = Some(std::time::Instant::now())
+}
+fn free(g: &Gated, all: bool) {
+    let mut g = g.lock().unwrap();
+    g.busy = if all { 0 } else { g.busy.saturating_sub(1) };
+    if g.busy == 0 {
+        let l = std::mem::take(&mut g.next);
+        drop(g);
+        l.into_iter().for_each(|f| f())
+    }
+}
+fn unload(bus: &Bus, id: &str, g: &Gated) {
+    let g = g.clone();
+    bus.call(&format!("{M}unload"), json!({"mediaId": id}), false, move |_| free(&g, false))
 }
 struct Slot {
+    url: String,
+    plex: bool,
+    born: std::time::Instant,
     s: Arc<Mutex<Shared>>,
     placed: Option<(R, Option<(i32, i32)>)>,
     at: R,
@@ -255,11 +291,14 @@ pub struct Player {
     scale: f32,
     win: [Option<CString>; 4],
     slots: [Option<Slot>; 4],
+    gate: Gated,
+    /// Addresses that never started over PLEX.
+    plain: std::collections::HashSet<String>,
 }
 const M: &str = "luna://com.webos.media/";
 impl Player {
     pub fn new(wake: Wake, scale: f32) -> Player {
-        Player { bus: Bus::open(&format!("com.webos.media.client.lgiptv{}", std::process::id())), wake, scale, win: Default::default(), slots: Default::default() }
+        Player { bus: Bus::open(&format!("com.webos.media.client.lgiptv{}", std::process::id())), wake, scale, win: Default::default(), slots: Default::default(), gate: Default::default(), plain: Default::default() }
     }
     fn send(&self, i: usize, what: &'static str, p: Value) {
         let Some(s) = &self.slots[i] else { return };
@@ -299,6 +338,7 @@ fn event(g: &mut Shared, v: &Value) {
     if let Some(t) = v.get("currentTime") {
         let ms = if t.is_object() { t.n("currentTime") } else { crate::util::num(t) };
         // Só o último tempo interessa.
+        g.moved |= ms > 0.0;
         g.ev.retain(|e| !matches!(e, Ev::Time(_)));
         g.ev.push(Ev::Time(ms / 1000.0))
     }
@@ -323,21 +363,33 @@ fn event(g: &mut Shared, v: &Value) {
     }
 }
 /// Abre o vídeo no uMediaServer e acompanha as mensagens dele.
-fn load(bus: Bus, wake: Wake, sh: Arc<Mutex<Shared>>, url: String, opt: Value, muted: bool) {
+fn load(bus: Bus, wake: Wake, sh: Arc<Mutex<Shared>>, gate: Gated, url: String, opt: Value, muted: bool) {
+    {
+        let mut g = sh.lock().unwrap();
+        if g.closed {
+            return;
+        }
+        g.asked = true
+    }
     let b0 = bus.clone();
     b0.call(&format!("{M}load"), json!({"uri": url, "type": "media", "payload": {"option": opt}}), false, move |v| {
         let id = v.s("mediaId");
         let mut g = sh.lock().unwrap();
         if id.is_empty() {
             eprintln!("player: abertura recusada: {} {}", v.s("errorCode"), v.s("errorText"));
+            g.asked = false;
+            if g.closed {
+                drop(g);
+                return free(&gate, false);
+            }
             g.ev.push(Ev::Error("The TV couldn't open the video.".into()));
             return wake();
         }
         if g.closed {
-            return cmd(&bus, &id, "unload", json!({}));
+            return unload(&bus, &id, &gate);
         }
         g.id = id.clone();
-        let (b2, sh, w2, url, opt, mine) = (bus.clone(), sh.clone(), wake.clone(), url.clone(), opt.clone(), id.clone());
+        let (b2, sh, w2, gate, url, opt, mine) = (bus.clone(), sh.clone(), wake.clone(), gate.clone(), url.clone(), opt.clone(), id.clone());
         bus.call(&format!("{M}subscribe"), json!({"mediaId": id, "subscribe": true}), true, move |v| {
             let mut g = sh.lock().unwrap();
             if g.closed || g.id != mine {
@@ -347,16 +399,30 @@ fn load(bus: Bus, wake: Wake, sh: Arc<Mutex<Shared>>, url: String, opt: Value, m
             if v.get("currentTime").is_none() && v.get("bufferRange").is_none() && Path::new("/tmp/lgiptv-video.log.on").exists() {
                 eprintln!("vídeo: {}", v.to_string().chars().take(900).collect::<String>())
             }
+            let again = |mut g: std::sync::MutexGuard<Shared>, o: Value| {
+                g.id.clear();
+                g.asked = false;
+                drop(g);
+                hold(&gate);
+                let (b, w, s, t, u) = (b2.clone(), w2.clone(), sh.clone(), gate.clone(), url.clone());
+                gate.lock().unwrap().next.push(Box::new(move || load(b, w, s, t, u, o, muted)));
+                unload(&b2, &mine, &gate)
+            };
+            // PLEX is only a way around extra connections: a TV that refuses it gets the usual transport.
+            if opt.s("mediaTransportType") == "PLEX" && !g.moved && (v.get("error").is_some() || v.get("endOfStream").is_some()) {
+                eprintln!("player: reabrindo sem PLEX");
+                g.fell = true;
+                let mut o = opt.clone();
+                o["mediaTransportType"] = json!("URI");
+                return again(g, o);
+            }
             // "Resource Allocation Error": a TV reserva mal o decodificador em tamanhos incomuns (1280×960).
             // Com o limite Full HD ela aceita. Não vale como padrão: poderia limitar vídeos 4K.
             if v.get("error").is_some_and(|e| e.n("errorCode") as i64 == 601) && opt.get("adaptiveStreaming").is_none() {
                 eprintln!("player: reabrindo com limite Full HD");
-                g.id.clear();
-                drop(g);
-                cmd(&b2, &mine, "unload", json!({}));
                 let mut o = opt.clone();
                 o["adaptiveStreaming"] = json!({"maxWidth": 1920, "maxHeight": 1080, "maxFrameRate": 60});
-                return load(b2.clone(), w2.clone(), sh.clone(), url.clone(), o, muted);
+                return again(g, o);
             }
             event(&mut g, &v);
             if !g.ev.is_empty() {
@@ -398,23 +464,42 @@ impl Backend for Player {
         let s = Arc::new(Mutex::new(Shared { t0: Some(std::time::Instant::now()), ..Default::default() }));
         let Some(w) = &self.win[i] else {
             s.lock().unwrap().ev.push(Ev::Error("The TV didn't provide a video window.".into()));
-            self.slots[i] = Some(Slot { s, placed: None, at: SCREEN });
+            self.slots[i] = Some(Slot { url: String::new(), plex: false, born: std::time::Instant::now(), s, placed: None, at: SCREEN });
             return;
         };
         let hls = o.url.split('?').next().unwrap_or("").ends_with(".m3u8");
-        let mut opt = json!({"appId": app_id(), "windowId": w.to_string_lossy(), "mediaTransportType": if hls { "HLS" } else { "URI" }});
+        // webOS 26 opens one or two extra connections to a TS address to measure its length, and a
+        // provider with a connection limit then drops the channel. PLEX skips that.
+        // Found by webos-iptv-player (docs/mpeg-ts.md); webOS 25 (release 10) doesn't do it.
+        let plex = o.live && !hls && release() >= 11 && !self.plain.contains(&o.url);
+        let mut opt = json!({"appId": app_id(), "windowId": w.to_string_lossy(), "mediaTransportType": if hls { "HLS" } else if plex { "PLEX" } else { "URI" }});
         if o.start > 0.0 {
             opt["transmission"] = json!({"playTime": {"start": (o.start * 1000.0) as i64}})
         }
-        load(self.bus.clone(), self.wake.clone(), s.clone(), o.url.clone(), opt, o.muted || quiet());
-        self.slots[i] = Some(Slot { s, placed: None, at: SCREEN })
+        let (b, wk, sh, gt, u, m) = (self.bus.clone(), self.wake.clone(), s.clone(), self.gate.clone(), o.url.clone(), o.muted || quiet());
+        let mut g = self.gate.lock().unwrap();
+        if g.busy > 0 {
+            g.next.push(Box::new(move || load(b, wk, sh, gt, u, opt, m)))
+        } else {
+            drop(g);
+            load(b, wk, sh, gt, u, opt, m)
+        }
+        self.slots[i] = Some(Slot { url: o.url.clone(), plex, born: std::time::Instant::now(), s, placed: None, at: SCREEN })
     }
     fn close(&mut self, i: usize) {
         if let Some(s) = self.slots[i].take() {
             let mut g = s.s.lock().unwrap();
             g.closed = true;
+            // Ten seconds without a picture: the next try uses the usual transport.
+            if s.plex && (if g.moved { g.fell } else { s.born.elapsed().as_secs() >= 10 }) {
+                self.plain.insert(s.url.clone());
+            }
             if !g.id.is_empty() {
-                cmd(&self.bus, &g.id, "unload", json!({}))
+                hold(&self.gate);
+                unload(&self.bus, &g.id, &self.gate)
+            } else if g.asked {
+                // Still opening: its answer unloads it.
+                hold(&self.gate)
             }
         }
     }
@@ -445,6 +530,11 @@ impl Backend for Player {
         }
     }
     fn poll(&mut self, _: f64) -> Vec<(usize, Ev)> {
+        // The TV never answered: don't wait forever.
+        let late = { let g = self.gate.lock().unwrap(); g.busy > 0 && g.at.is_some_and(|t| t.elapsed().as_millis() > 2500) };
+        if late {
+            free(&self.gate, true)
+        }
         let mut out = vec![];
         for i in 0..4 {
             let Some(s) = &mut self.slots[i] else { continue };

@@ -53,6 +53,8 @@ pub struct Guide {
     open: bool,
     state: String,
     tries: usize,
+    /// After a drop, when to reopen the preview.
+    wait: f64,
     epg_at: f64,
     panel: Option<Panel>,
     kbd: Option<Kbd>,
@@ -67,7 +69,7 @@ impl App {
         if self.home.live.is_none() {
             return self.say("Wait for the channels to load.");
         }
-        let mut g = Guide { list: vec![], cur: self.home.chan, y: 1, x: 0, off: 0, query: String::new(), on: None, open: false, state: String::new(), tries: 0, epg_at: self.t + 0.25, panel: None, kbd: None, num: Default::default(), top: None };
+        let mut g = Guide { list: vec![], cur: self.home.chan, y: 1, x: 0, off: 0, query: String::new(), on: None, open: false, state: String::new(), tries: 0, wait: 0.0, epg_at: self.t + 0.25, panel: None, kbd: None, num: Default::default(), top: None };
         g.fill(self);
         g.on = g.list.get(g.cur).cloned();
         self.pages.push(Page::Guide(Box::new(g)))
@@ -153,8 +155,9 @@ impl Guide {
             Ev::Loaded { .. } | Ev::Playing => self.state = "on".into(),
             Ev::Buffering(b) => self.state = if b { "Loading…" } else { "on" }.into(),
             // Transmissão que caiu depois de tocar: reabre no mesmo formato.
-            Ev::Ended if self.state == "on" => {
+            Ev::Ended | Ev::Error(_) if self.state == "on" => {
                 a.media.close(0);
+                self.wait = a.t + 1.0;
                 self.state = "Loading…".into();
                 self.open = false
             }
@@ -173,6 +176,7 @@ impl Guide {
     }
     pub fn tick(&mut self, a: &mut App) {
         if !self.open
+            && a.t >= self.wait
             && let Some(c) = &self.on
         {
             self.open = true;
@@ -183,7 +187,7 @@ impl Guide {
                 a.dirty = true
             }
         }
-        a.fill_epg(&self.list, self.start(), ROWS);
+        a.fill_epg(&self.list, self.start(), ROWS, self.state == "Loading…");
         if self.epg_at > 0.0 && a.t >= self.epg_at {
             self.epg_at = 0.0;
             let s = self.start();
@@ -210,15 +214,20 @@ impl Guide {
         let Some(c) = self.list.get(self.cur).cloned() else { return };
         a.media.close(0);
         self.on = Some(c);
-        (self.open, self.tries) = (false, 0);
+        (self.open, self.tries, self.wait) = (false, 0, 0.0);
         self.state = "Loading…".into()
+    }
+    /// The preview is playing, or on its way.
+    fn live(&self) -> bool {
+        self.open && matches!(self.state.as_str(), "on" | "Loading…")
     }
     fn full(&mut self, a: &mut App) {
         let Some(c) = &self.on else { return };
         let i = self.list.iter().position(|x| x.id == c.id);
         let (list, i) = i.map_or((vec![c.clone()], 0), |i| (self.list.clone(), i));
         // Quem abre a tela cheia adota o vídeo que já está tocando.
-        a.adopt_live(list, i, self.state == "on")
+        // One that is still opening keeps opening: starting over would only make it slower.
+        a.adopt_live(list, i, self.live().then_some(self.state == "on"), self.tries)
     }
     fn start(&self) -> usize {
         self.top.unwrap_or_else(|| window(self.cur, self.list.len(), ROWS, 2)).min(self.list.len().saturating_sub(ROWS))
@@ -292,11 +301,11 @@ impl Guide {
             (Key::Ok, 0) => self.bar(a, self.x),
             (Key::Ok | Key::Play, _) => {
                 let same = self.on.as_ref().map(|c| &c.id) == self.list.get(self.cur).map(|c| &c.id);
-                if !(same && self.state == "on") {
+                if !(same && self.live()) {
                     // Not the picture in the preview: full screen opens this channel itself.
                     let Some(c) = self.list.get(self.cur).cloned() else { return true };
                     self.on = Some(c);
-                    self.tries = 0;
+                    (self.open, self.tries) = (false, 0);
                     self.state = "Loading…".into()
                 }
                 self.full(a)
@@ -475,6 +484,8 @@ impl Guide {
         // prévia
         d.rect(PREVIEW.grow(3.0), 14.0, 0x263244ff);
         d.rect(PREVIEW, 12.0, 0x0c111cff);
+        // The picture itself is a button too, loading or not.
+        d.hit(PREVIEW, 0, 5);
         if self.state == "on" {
             d.hole(PREVIEW, 12.0)
         } else {

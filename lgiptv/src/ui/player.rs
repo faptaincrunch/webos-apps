@@ -106,10 +106,15 @@ pub struct Player {
     pub m: Meta,
     pub year: String,
     live: Option<(Vec<Chan>, usize)>,
-    urls: Vec<String>,
-    ui: usize,
+    pub(super) urls: Vec<String>,
+    pub(super) ui: usize,
     tries: usize,
     retry: f64,
+    /// Live: the channel has shown a picture, so later failures are drops, not a dead channel.
+    pub(super) aired: bool,
+    /// Live: when the picture started after the last open, 0 while it hasn't.
+    pub(super) since: f64,
+    pub(super) drops: usize,
     series: Option<(Arc<Series>, Item, usize, usize)>,
     pub pos: f64,
     pub dur: f64,
@@ -182,6 +187,9 @@ impl Player {
             ui: 0,
             tries: 0,
             retry: 0.0,
+            aired: false,
+            since: 0.0,
+            drops: 0,
             series: None,
             pos: 0.0,
             dur: 0.0,
@@ -321,6 +329,10 @@ fn ep_meta(s: &Series, i: &Item, si: usize, ei: usize) -> Meta {
 }
 
 // ---- abrir e fechar ----
+/// Seconds to wait before each attempt to bring back a live channel that dropped.
+const REDIAL: [f64; 8] = [0.5, 2.0, 4.0, 8.0, 15.0, 15.0, 15.0, 15.0];
+/// A channel that ran this long since the last drop starts the count over.
+const STEADY: f64 = 30.0;
 impl App {
     fn start_player(&mut self, mut p: Player, at: f64) {
         // Um player por vez: o vídeo da prévia ou do multiview sai antes.
@@ -339,6 +351,7 @@ impl App {
         p.buffering = false;
         p.beat = self.t;
         p.retry = 0.0;
+        p.since = 0.0;
         let Some(u) = p.urls.get(p.ui) else {
             p.state = State::Failed("There's no address for this title.".into());
             return;
@@ -423,14 +436,16 @@ impl App {
         self.start_player(p, 0.0)
     }
     /// Recebe o canal que o guia já está tocando, sem reabrir o vídeo.
-    pub fn adopt_live(&mut self, list: Vec<Chan>, i: usize, on: bool) {
-        if !on {
-            return self.play_live(list, i);
-        }
+    pub fn adopt_live(&mut self, list: Vec<Chan>, i: usize, on: Option<bool>, ui: usize) {
+        let Some(on) = on else { return self.play_live(list, i) };
         let Some(c) = list.get(i).cloned() else { return };
         let mut p = Player::new(&self.st, chan_meta(&c), self.live_urls(&c), self.t);
         p.live = Some((list, i));
-        p.state = State::Playing;
+        p.ui = ui.min(p.urls.len() - 1);
+        if on {
+            p.state = State::Playing;
+            (p.aired, p.since) = (true, self.t)
+        }
         self.player = Some(p);
         self.media.place(0, SCREEN);
         self.dirty = true
@@ -645,7 +660,10 @@ impl App {
                     p.state = State::Playing
                 }
                 if x != p.pos {
-                    p.beat = t
+                    p.beat = t;
+                    if p.is_live() && p.since == 0.0 {
+                        (p.aired, p.since) = (true, t)
+                    }
                 }
                 if let Some(s) = &mut p.seek {
                     let Some(at) = s.sent else { return };
@@ -668,6 +686,9 @@ impl App {
             }
             Ev::Ended => {
                 if p.is_live() {
+                    if p.aired {
+                        return self.dropped("The channel stopped.".into());
+                    }
                     // Acabou sem mostrar nada: canal fora do ar. Reabrir sem parar esconderia o aviso.
                     if p.state == State::Loading {
                         return self.player_failed("The channel didn't send a picture.".into());
@@ -700,8 +721,32 @@ impl App {
         }
         self.dirty = true
     }
+    /// A live channel that was playing: reconnect on the same format, waiting longer each time.
+    /// Reopening at once, or on the other format, can hit the provider's connection limit.
+    fn dropped(&mut self, msg: String) {
+        let Some(p) = &mut self.player else { return };
+        if p.since > 0.0 && self.t - p.since >= STEADY {
+            p.drops = 0
+        }
+        let Some(wait) = REDIAL.get(p.drops) else {
+            (p.aired, p.drops, p.tries) = (false, 0, p.urls.len());
+            return self.player_failed(msg);
+        };
+        p.drops += 1;
+        // Three in a row without luck: the other format may still work.
+        if p.drops > 3 && p.since == 0.0 {
+            p.ui = (p.ui + 1) % p.urls.len()
+        }
+        p.state = State::Loading;
+        p.retry = self.t + wait;
+        self.media.close(0);
+        self.dirty = true
+    }
     fn player_failed(&mut self, msg: String) {
         let Some(p) = &mut self.player else { return };
+        if p.is_live() && p.aired {
+            return self.dropped(msg);
+        }
         self.dirty = true;
         p.tries += 1;
         self.media.close(0);
@@ -913,7 +958,7 @@ impl App {
             let hit = p.segs.iter().find(|s| !s.manual_only && !p.auto_done[s.t] && p.pos >= s.start && p.pos < s.end - 0.5 && skip::pref(&self.st, AUTO[s.t])).map(|s| s.t);
             if let Some(ty) = hit {
                 let next = ty >= 2 && p.near(1).is_some();
-                self.say(format!("{} pulad{}", skip::name(ty), if ty < 2 { "a" } else if ty == 2 { "o" } else { "os" }));
+                self.say(format!("{} skipped", skip::name(ty)));
                 return self.skip_now(ty, next);
             }
             if t - p.saved >= 5.0 {
@@ -1390,7 +1435,7 @@ impl App {
         draw_cues(p, d, osd);
         match &p.state {
             State::Loading => {
-                d.text("Loading…", 800.0, 450.0, 26.0, W::M, WHITE, A::C, 600.0);
+                d.text(if p.aired { "Reconnecting…" } else { "Loading…" }, 800.0, 450.0, 26.0, W::M, WHITE, A::C, 600.0);
             }
             State::Failed(e) => {
                 d.text(if p.is_live() { "Couldn't open this channel" } else { "Couldn't play this" }, 800.0, 400.0, 38.0, W::B, WHITE, A::C, 1200.0);
