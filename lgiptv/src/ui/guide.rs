@@ -10,7 +10,7 @@ use crate::media::Open;
 use crate::util::{fold, hm, now, span};
 
 const ROWS: usize = 6;
-const SPAN: i64 = 3 * 3600;
+const SPAN: i64 = 2 * 3600;
 const BAR: [(&str, &str); 6] = [("Channels", "left"), ("Find channel", "search"), ("Channel options", "star"), ("Multiview", "grid"), ("Now", "clock"), ("Full screen", "pip")];
 
 #[derive(Clone, PartialEq, Debug)]
@@ -493,8 +493,8 @@ impl Guide {
         let t0 = (t / 1800) * 1800 + self.off;
         let (sx, sw) = (440.0, 1080.0);
         let px = |s: i64| sx + sw * (s - t0) as f32 / SPAN as f32;
-        for i in 0..6 {
-            d.text(&hm(t0 + 1800 * i), px(t0 + 1800 * i) + 14.0, 358.0, 18.0, W::M, 0xacb4c6ff, A::L, 170.0);
+        for i in 0..SPAN / 1800 {
+            d.text(&hm(t0 + 1800 * i), px(t0 + 1800 * i) + 14.0, 356.0, 23.0, W::M, 0xacb4c6ff, A::L, 170.0);
         }
         let label = if self.query.is_empty() { a.home.menu.iter().find(|m| m.id == a.home.mode).map_or("Channels".into(), |m| m.name.clone()) } else { format!("Search: {}", self.query) };
         d.text(&label, 80.0, 358.0, 20.0, W::B, WHITE, A::L, 340.0);
@@ -510,14 +510,21 @@ impl Guide {
             let f = self.y == 1 && i == self.cur && self.panel.is_none();
             let b = r(80.0, y, 346.0, 72.0);
             let col = line(d, b, f, on.as_ref().is_some_and(|o| o.id == c.id));
-            d.text(&(i + 1).to_string(), b.x + 26.0, b.mid(), 16.0, W::R, col, A::C, 46.0);
+            d.text(&(i + 1).to_string(), b.x + 26.0, b.mid(), 18.0, W::R, col, A::C, 46.0);
             let u = a.ctx.as_ref().map_or(String::new(), |x| x.cfg.abs(&c.icon));
             let mut nx = b.x + 54.0;
             if let Ok(t) = a.imgs.get(&u, Size::Logo) {
                 d.contain(r(b.x + 52.0, b.y + 12.0, 64.0, 48.0), t, WHITE);
                 nx += 74.0
             }
-            d.text(&c.name, nx, b.mid(), 20.0, W::M, col, A::L, b.right() - nx - 12.0);
+            // Long names take two smaller lines instead of being cut short.
+            let nw = b.right() - nx - 10.0;
+            if d.f.wrap(&c.name, 24.0, W::M, 0.0, nw, 2).len() > 1 {
+                let two = d.f.wrap(&c.name, 21.0, W::M, 0.0, nw, 2).len() > 1;
+                d.para(&c.name, nx, b.mid() - if two { 13.0 } else { 0.0 }, 21.0, W::M, col, nw, 2, 26.0);
+            } else {
+                d.text(&c.name, nx, b.mid(), 24.0, W::M, col, A::L, nw);
+            }
             d.hit(b, 1, i);
             let g = a.epg_of(&c.id);
             d.clip(Some(r(sx, y, sw, 72.0)));
@@ -525,7 +532,7 @@ impl Guide {
             d.rect(r(sx, y, sw, 72.0), 10.0, 0x111824ff);
             match g.as_ref().filter(|g| !g.is_empty()) {
                 None => {
-                    d.text(if g.is_some() { "No guide information" } else { "Loading…" }, sx + 14.0, y + 36.0, 18.0, W::R, 0x7f899bff, A::L, 400.0);
+                    d.text(if g.is_some() { "No guide information" } else { "Loading…" }, sx + 14.0, y + 36.0, 23.0, W::R, 0x7f899bff, A::L, 400.0);
                 }
                 Some(g) => {
                     for p in g.iter().filter(|p| p.stop > t0 && p.start < t0 + SPAN) {
@@ -537,18 +544,17 @@ impl Guide {
                         if live {
                             d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, PINK)
                         }
+                        if live {
+                            // The current time, behind the text so titles stay readable.
+                            d.rect(r(px(t) - 1.5, y, 3.0, 72.0), 0.0, PINK)
+                        }
                         let tc = if p.stop <= t { 0x7f899bff } else { WHITE };
-                        d.text(&p.title, q.x + 14.0, y + 27.0, 18.0, W::M, tc, A::L, q.w - 24.0);
-                        d.text(&span(p.start, p.stop), q.x + 14.0, y + 50.0, 15.0, W::R, 0xacb4c6ff, A::L, q.w - 24.0);
+                        d.text(&p.title, q.x + 14.0, y + 25.0, 25.0, W::M, tc, A::L, q.w - 24.0);
+                        d.text(&span(p.start, p.stop), q.x + 14.0, y + 52.0, 19.0, W::R, 0xc4cbdaff, A::L, q.w - 24.0);
                     }
                 }
             }
             d.clip(None)
-        }
-        // Line through every channel at the current time.
-        if t >= t0 && t < t0 + SPAN && !self.list.is_empty() {
-            let rows = (self.list.len() - self.start().min(self.list.len())).min(ROWS) as f32;
-            d.rect(r(px(t) - 1.5, 374.0, 3.0, 80.0 * rows + 2.0), 1.5, PINK)
         }
         if self.list.is_empty() {
             d.text(if self.query.is_empty() { "No channels in this list. Open Channels to choose another." } else { "No channels found. Press Back to clear the search." }, 80.0, 420.0, 22.0, W::R, DIM, A::L, 1200.0);
