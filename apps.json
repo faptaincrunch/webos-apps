@@ -15,6 +15,14 @@
       "manifestUrl": "https://raw.githubusercontent.com/faptaincrunch/luma-minimal/main/homebrew/com.faptaincrunch.luma.manifest.json",
       "fullDescriptionUrl": "https://raw.githubusercontent.com/faptaincrunch/luma-minimal/main/homebrew/description.html",
       "shortDescription": "A fast, minimal native home screen for LG TVs, based on Luma."
+    },
+    {
+      "id": "com.faptaincrunch.lgiptv",
+      "title": "LGIPTV",
+      "iconUri": "https://raw.githubusercontent.com/faptaincrunch/webos-apps/main/lgiptv/homebrew/icon.png",
+      "manifestUrl": "https://raw.githubusercontent.com/faptaincrunch/webos-apps/main/lgiptv/homebrew/com.faptaincrunch.lgiptv.manifest.json",
+      "fullDescriptionUrl": "https://raw.githubusercontent.com/faptaincrunch/webos-apps/main/lgiptv/homebrew/description.html",
+      "shortDescription": "A fast native IPTV app in English, with Xtream and M3U support."
     }
   ]
 }
