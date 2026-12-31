@@ -5,8 +5,10 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 const root = path.resolve(import.meta.dirname, '..')
-const [bin, sdl, ares, id = 'com.faptaincrunch.lgiptv', version = '1.1.801', title = 'LGIPTV'] = process.argv.slice(2)
+const [bin, sdl, ares, id = 'com.faptaincrunch.lgiptv', version = '1.1.802', title = 'LGIPTV'] = process.argv.slice(2)
 const elf = f => { const b = fs.readFileSync(f); if (b.subarray(0, 4).toString('hex') !== '7f454c46' || b[4] !== 1 || b.readUInt16LE(18) !== 40 || b.readUInt32LE(36) & 0x400) throw new Error('não é ARM soft-float: ' + f); return b }
+// A syntax error in the phone page's script would stop it from saving anything.
+new Function(fs.readFileSync(path.join(root, 'assets/configurar.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1])
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'lgiptv-pacote-')), out = path.join(root, 'dist')
 fs.mkdirSync(path.join(stage, 'lib')); fs.mkdirSync(out, { recursive: true })
 fs.writeFileSync(path.join(stage, 'lgiptv'), elf(bin), { mode: 0o755 })

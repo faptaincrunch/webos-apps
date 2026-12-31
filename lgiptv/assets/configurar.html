@@ -9,7 +9,7 @@ button{height:54px;border:0;border-radius:12px;color:#fff;font:600 17px Inter,sy
 #msg{margin-top:18px;min-height:26px;font-weight:600}.erro{color:#ff86a6}.certo{color:#7fe0a8}[hidden]{display:none}
 </style><main><h1>LG<b>IPTV</b></h1><p>{{ATUAL}}</p>
 <div class="tabs"><button type="button" data-t="xtream" aria-pressed="true">Xtream</button><button type="button" data-t="m3u" aria-pressed="false">M3U playlist</button><button type="button" data-t="nenhum" aria-pressed="false">Format only</button></div>
-<form id="f" autocomplete="off">
+<form id="f" method="post" autocomplete="off">
 <div data-g="xtream m3u"><label for="nome">Playlist name</label><input id="nome" name="nome" maxlength="40" placeholder="My IPTV"></div>
 <div data-g="xtream"><label for="servidor">Server</label><input id="servidor" name="servidor" inputmode="url" autocapitalize="none" placeholder="http://server:port"><label for="usuario">Username</label><input id="usuario" name="usuario" autocapitalize="none"><label for="senha">Password</label><input id="senha" name="senha" type="password"></div>
 <div data-g="m3u" hidden><label for="url">M3U playlist address</label><input id="url" name="url" inputmode="url" autocapitalize="none" placeholder="http://"></div>
@@ -20,5 +20,5 @@ button{height:54px;border:0;border-radius:12px;color:#fff;font:600 17px Inter,sy
 var tipo='xtream',f=document.getElementById('f'),m=document.getElementById('msg'),ok=document.getElementById('ok');
 document.querySelectorAll('[data-t]').forEach(function(b){b.onclick=function(){tipo=b.dataset.t;document.querySelectorAll('[data-t]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});document.querySelectorAll('[data-g]').forEach(function(g){g.hidden=g.dataset.g.split(' ').indexOf(tipo)<0});m.textContent=''}});
 f.onsubmit=function(e){e.preventDefault();var d={tipo:tipo};new FormData(f).forEach(function(v,k){d[k]=v});ok.disabled=true;m.className='';m.textContent='Testing the playlist…';
-fetch(location.pathname+'/salvar',{method:'POST',body:JSON.stringify(d)}).then(function(r){return r.json()}).then(function(r){m.className=r.ok?'certo':'erro';m.textContent=r.msg;if(r.ok)document.getElementById('senha').value=''}).catch(function(){m.className='erro';m.textContent='The TV didn't respond. Keep Settings open on the TV and try again.'}).then(function(){ok.disabled=false})};
+fetch(location.pathname+'/salvar',{method:'POST',body:JSON.stringify(d)}).then(function(r){return r.json()}).then(function(r){m.className=r.ok?'certo':'erro';m.textContent=r.msg;if(r.ok)document.getElementById('senha').value=''}).catch(function(){m.className='erro';m.textContent="The TV didn't respond. Keep Settings open on the TV and try again."}).then(function(){ok.disabled=false})};
 </script></html>
