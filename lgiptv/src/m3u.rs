@@ -58,7 +58,7 @@ pub fn parse(text: &str) -> Option<Live> {
                     n.to_string()
                 })
                 .clone();
-            out.chans.push(Chan { id: (out.chans.len() + 1).to_string(), epg: or(or(attr(x, "tvg-id"), &tvg), &name), name, cat, icon: attr(x, "tvg-logo"), url: l.into(), archive_days: 0 });
+            out.chans.push(Chan { id: (out.chans.len() + 1).to_string(), epg: or(or(attr(x, "tvg-id"), &tvg), &name), name, cat, icon: attr(x, "tvg-logo"), url: l.into(), archive_days: 0, label: String::new() });
         }
     }
     Some(out)

@@ -11,8 +11,10 @@ use crate::util::{fold, hm, now, span};
 
 const ROWS: usize = 6;
 const SPAN: i64 = 2 * 3600;
-const BAR: [(&str, &str); 7] = [("Channels", "left"), ("Find channel", "search"), ("Channel options", "star"), ("Multiview", "grid"), ("Now", "clock"), ("Full screen", "pip"), ("Home", "home")];
-const HOME: usize = 6;
+const BAR: [&str; 6] = ["Channels", "Search", "Options", "Multiview", "Now", "Home"];
+const HOME: usize = 5;
+/// The preview picture, which can be clicked like the buttons.
+const PICTURE: usize = 6;
 const NO_PICTURE: &str = "No picture on this channel.";
 
 #[derive(Clone, PartialEq, Debug)]
@@ -368,7 +370,7 @@ impl Guide {
             rows.push((format!("Hide category {}", k.name), false, Do::HideCat(k.id.clone())))
         }
         let cur = self.panel.as_ref().map_or(0, |p| p.cur.min(rows.len() - 1));
-        self.panel = Some(Panel { title: c.name.clone(), rows, cur })
+        self.panel = Some(Panel { title: c.title().into(), rows, cur })
     }
     fn act(&mut self, a: &mut App, x: Do) {
         let id = self.list.get(self.cur).map(|c| c.id.clone()).unwrap_or_default();
@@ -493,10 +495,10 @@ impl Guide {
         d.rect(SCREEN, 0.0, BG);
         let t = now();
         // prévia
-        d.rect(PREVIEW.grow(3.0), 14.0, 0x313131ff);
+        d.rect(PREVIEW.grow(3.0), 14.0, if self.y == 0 && self.x == PICTURE { WHITE } else { 0x313131ff });
         d.rect(PREVIEW, 12.0, 0x111111ff);
         // The picture itself is a button too, loading or not.
-        d.hit(PREVIEW, 0, 5);
+        d.hit(PREVIEW, 0, PICTURE);
         if self.state == "on" {
             d.hole(PREVIEW, 12.0)
         } else {
@@ -507,7 +509,7 @@ impl Guide {
         if let Some(c) = &sel {
             let g = a.epg_of(&c.id);
             let (cur, nx) = g.as_ref().map_or((None, None), |g| now_next(g, t));
-            d.text(&c.name, 600.0, 76.0, 22.0, W::M, 0xff7194ff, A::L, 700.0);
+            d.text(c.title(), 600.0, 76.0, 22.0, W::M, 0xff7194ff, A::L, 700.0);
             d.text(&cur.map_or("No guide information".into(), |p| p.title.clone()), 599.0, 120.0, 38.0, W::B, WHITE, A::L, 910.0);
             if let Some(p) = cur {
                 d.text(&span(p.start, p.stop), 600.0, 160.0, 19.0, W::R, DIM, A::L, 200.0);
@@ -520,12 +522,10 @@ impl Guide {
         }
         d.text(&hm(t), 1520.0, 76.0, 22.0, W::M, WHITE, A::R, 100.0);
         let mut x = 600.0;
-        for (i, (l, ic)) in BAR.iter().enumerate() {
+        for (i, l) in BAR.iter().enumerate() {
             let f = self.y == 0 && self.x == i && self.panel.is_none();
-            // Só o botão em foco mostra o nome: cabe tudo em uma linha.
-            let l = if f || i < 2 { *l } else { "" };
-            let b = r(x, 270.0, if l.is_empty() { 64.0 } else { btn_w(d, l, true) }, 56.0);
-            btn(d, b, l, Some(ic), f, Look::Plain);
+            let b = r(x, 270.0, btn_w(d, l, false), 56.0);
+            btn(d, b, l, None, f, Look::Plain);
             d.hit(b, 0, i);
             x += b.w + 14.0
         }
@@ -541,7 +541,7 @@ impl Guide {
         let start = self.start();
         // Agora: marca na régua. Uma linha até embaixo cortaria os nomes dos programas.
         if t >= t0 && t < t0 + SPAN {
-            d.rect(r(px(t) - 6.0, 371.0, 12.0, 5.0), 2.5, PINK)
+            d.rect(r(px(t) - 6.0, 371.0, 12.0, 5.0), 2.5, WHITE)
         }
         for j in 0..ROWS.min(self.list.len()) {
             let i = start + j;
@@ -549,7 +549,8 @@ impl Guide {
             let y = 382.0 + 80.0 * j as f32;
             let f = self.y == 1 && i == self.cur && self.panel.is_none();
             let b = r(80.0, y, 346.0, 72.0);
-            let col = line(d, b, f, on.as_ref().is_some_and(|o| o.id == c.id));
+            let here = on.as_ref().is_some_and(|o| o.id == c.id);
+            let col = line(d, b, f, here);
             d.text(&(i + 1).to_string(), b.x + 26.0, b.mid(), 18.0, W::R, col, A::C, 46.0);
             let u = a.ctx.as_ref().map_or(String::new(), |x| x.cfg.abs(&c.icon));
             let mut nx = b.x + 54.0;
@@ -559,11 +560,11 @@ impl Guide {
             }
             // Long names take two smaller lines instead of being cut short.
             let nw = b.right() - nx - 10.0;
-            if d.f.wrap(&c.name, 24.0, W::M, 0.0, nw, 2).len() > 1 {
-                let two = d.f.wrap(&c.name, 21.0, W::M, 0.0, nw, 2).len() > 1;
-                d.para(&c.name, nx, b.mid() - if two { 13.0 } else { 0.0 }, 21.0, W::M, col, nw, 2, 26.0);
+            if d.f.wrap(c.title(), 26.0, W::M, 0.0, nw, 2).len() > 1 {
+                let two = d.f.wrap(c.title(), 22.0, W::M, 0.0, nw, 2).len() > 1;
+                d.para(c.title(), nx, b.mid() - if two { 13.0 } else { 0.0 }, 22.0, W::M, col, nw, 2, 26.0);
             } else {
-                d.text(&c.name, nx, b.mid(), 24.0, W::M, col, A::L, nw);
+                d.text(c.title(), nx, b.mid(), 26.0, W::M, col, A::L, nw);
             }
             d.hit(b, 1, i);
             let g = a.epg_of(&c.id);
@@ -581,13 +582,15 @@ impl Guide {
                         let gap = if p.stop >= t0 + SPAN { 0.0 } else { 4.0 };
                         let q = r(x0, y, (x1 - x0 - gap).max(2.0), 72.0);
                         let live = p.start <= t && p.stop > t;
-                        d.rect(q, 10.0, if live { 0x391627ff } else if p.stop <= t { 0x151515ff } else { 0x1f1f1fff });
+                        // Grays only: in the list, red is for the channel that is on. The selected row is lighter.
+                        let shade = match (live, p.stop <= t) {
+                            (true, _) => [0x303030ff, 0x4a4a4aff],
+                            (_, true) => [0x151515ff, 0x262626ff],
+                            _ => [0x1f1f1fff, 0x363636ff],
+                        };
+                        d.rect(q, 10.0, shade[f as usize]);
                         if live {
-                            d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, PINK)
-                        }
-                        if live {
-                            // The current time, behind the text so titles stay readable.
-                            d.rect(r(px(t) - 1.5, y, 3.0, 72.0), 0.0, PINK)
+                            d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, if here { PINK } else { 0x9a9a9aff })
                         }
                         let tc = if p.stop <= t { 0x888888ff } else { WHITE };
                         d.text(&p.title, q.x + 14.0, y + 25.0, 25.0, W::M, tc, A::L, q.w - 24.0);
@@ -600,8 +603,8 @@ impl Guide {
         if self.list.is_empty() {
             d.text(if self.query.is_empty() { "No channels in this list. Open Channels to choose another." } else { "No channels found. Press Back to clear the search." }, 80.0, 420.0, 22.0, W::R, DIM, A::L, 1200.0);
         }
-        d.text(&format!("{} / {}", (self.cur + 1).min(self.list.len()), self.list.len()), 1520.0, 878.0, 16.0, W::R, 0xb4b4b4ff, A::R, 200.0);
-        d.text("OK: full screen · Back: return to channel · Left/Right: time · Red: favorite · Green: options · Blue: multiview", 80.0, 878.0, 16.0, W::R, 0x959595ff, A::L, 1200.0);
+        d.text(&format!("{} / {}", (self.cur + 1).min(self.list.len()), self.list.len()), 1520.0, 876.0, 20.0, W::R, 0xb4b4b4ff, A::R, 200.0);
+        d.text("OK: watch  ·  Back: return to channel  ·  Left/Right: time  ·  Red: favorite", 80.0, 876.0, 20.0, W::R, 0xb4b4b4ff, A::L, 1200.0);
         if let Some(p) = &self.panel {
             d.hits.clear();
             d.rect(SCREEN, 0.0, 0x040404b3);
@@ -624,7 +627,7 @@ impl Guide {
         }
         if !self.num.0.is_empty() {
             let n = self.num.0.parse::<usize>().unwrap_or(0);
-            number(d, &self.num.0, self.list.get(n.wrapping_sub(1)).map_or("", |c| &c.name))
+            number(d, &self.num.0, self.list.get(n.wrapping_sub(1)).map_or("", |c| c.title()))
         }
     }
 }

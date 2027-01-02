@@ -1516,7 +1516,7 @@ impl App {
         }
         if !p.num.0.is_empty() {
             let n = p.num.0.parse::<usize>().unwrap_or(0);
-            super::multi::number(d, &p.num.0, p.live.as_ref().and_then(|l| l.0.get(n.wrapping_sub(1))).map_or("", |c| &c.name))
+            super::multi::number(d, &p.num.0, p.live.as_ref().and_then(|l| l.0.get(n.wrapping_sub(1))).map_or("", |c| c.title()))
         }
     }
     fn draw_osd(&self, d: &mut Dl) {
@@ -1534,8 +1534,8 @@ impl App {
             let c = &l[*i];
             let g = self.epg_of(&c.id);
             let (cur, nx) = g.as_ref().map_or((None, None), |g| now_next(g, now()));
-            d.text(&format!("{}  {}", i + 1, c.name), 64.0, 628.0, 22.0, W::M, 0xff7194ff, A::L, 1000.0);
-            d.text(&cur.map_or(c.name.clone(), |x| x.title.clone()), 63.0, 674.0, 38.0, W::B, WHITE, A::L, 1300.0);
+            d.text(&format!("{}  {}", i + 1, c.title()), 64.0, 628.0, 22.0, W::M, 0xff7194ff, A::L, 1000.0);
+            d.text(&cur.map_or(c.title().into(), |x| x.title.clone()), 63.0, 674.0, 38.0, W::B, WHITE, A::L, 1300.0);
             if let Some(x) = cur {
                 d.text(&hm(x.start), 64.0, 730.0, 19.0, W::R, DIM, A::L, 90.0);
                 meter(d, r(162.0, 727.0, 478.0, 6.0), (now() - x.start) as f64 / (x.stop - x.start).max(1) as f64);

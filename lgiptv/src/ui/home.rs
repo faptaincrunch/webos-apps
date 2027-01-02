@@ -376,7 +376,8 @@ impl App {
         self.home.req += 1;
         self.home.load_at = Some(self.t + wait)
     }
-    fn got_live(&mut self, l: Live) {
+    fn got_live(&mut self, mut l: Live) {
+        crate::names::label(&mut l.chans);
         self.home.live = Some(Arc::new(l));
         self.home.status.clear();
         self.live_menu();
@@ -1284,7 +1285,7 @@ impl App {
             let col = line(d, a, on, i == h.chan);
             let nw = d.text(&format!("{:02}", i + 1), a.x + 19.0, a.mid(), 22.0, W::R, if on && i != h.chan { DARK } else { 0xd0d0d0ff }, A::L, 80.0);
             let nx = a.x + 19.0 + nw.max(30.0) + 13.0;
-            d.text(&c.name, nx, a.mid(), 22.0, W::B, col, A::L, a.right() - nx - 14.0);
+            d.text(c.title(), nx, a.mid(), 22.0, W::B, col, A::L, a.right() - nx - 14.0);
             d.hit(a, j + 1, 0)
         }
         let n = h.chans.len();
@@ -1328,9 +1329,9 @@ impl App {
             };
             d.text(&next, 590.0, y - 102.0, 22.0, W::R, WHITE, A::L, 830.0);
             meter(d, r(590.0, y - 139.0, 890.0, 5.0), cur.map_or(0.0, |p| (t - p.start) as f64 / (p.stop - p.start).max(1) as f64));
-            d.text(&cur.map_or(c.name.clone(), |p| p.title.clone()), 588.0, y - 202.0, 56.0, W::B, WHITE, A::L, 890.0);
+            d.text(&cur.map_or(c.title().into(), |p| p.title.clone()), 588.0, y - 202.0, 56.0, W::B, WHITE, A::L, 890.0);
             d.icon("dot", 595.0, y - 260.0, 18.0, 0xff527bff);
-            d.styled(&if cur.is_some() { format!("LIVE  ·  {}", c.name.to_uppercase()) } else { "LIVE".into() }, 610.0, y - 260.0, 18.0, W::B, 0xff527bff, A::L, 860.0, 1.6, 0.0);
+            d.styled(&if cur.is_some() { format!("LIVE  ·  {}", c.title().to_uppercase()) } else { "LIVE".into() }, 610.0, y - 260.0, 18.0, W::B, 0xff527bff, A::L, 860.0, 1.6, 0.0);
         }
         let mut x = 80.0;
         let fav = self.cur_chan().map(|c| lib::fav_ids(&self.st).contains(&c.id));

@@ -194,6 +194,14 @@ pub struct Chan {
     /// preenchida só em listas M3U
     pub url: String,
     pub archive_days: i64,
+    /// Shorter name for the screen, set by `label`. Empty until then.
+    pub label: String,
+}
+impl Chan {
+    /// The name to show. Searches and matches use `name`, as the provider sent it.
+    pub fn title(&self) -> &str {
+        if self.label.is_empty() { &self.name } else { &self.label }
+    }
 }
 #[derive(Default)]
 pub struct Live {
@@ -234,6 +242,7 @@ fn parse_chans(b: &[u8]) -> Result<Vec<Chan>, Err> {
         .into_iter()
         .filter(|r| !r.stream_id.0.is_empty())
         .map(|r| Chan {
+            label: String::new(),
             id: r.stream_id.0,
             name: r.name.0.trim().into(),
             cat: r.category_id.0,

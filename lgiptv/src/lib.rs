@@ -11,6 +11,7 @@ pub mod library;
 pub mod m3u;
 pub mod media;
 pub mod migrate;
+pub mod names;
 pub mod net;
 pub mod search;
 pub mod setup;

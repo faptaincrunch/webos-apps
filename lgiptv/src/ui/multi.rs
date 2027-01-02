@@ -255,10 +255,10 @@ impl Multi {
                 }
             }
             if i == self.cur && self.osd > 0.0 || t.state != St::On {
-                let w = d.tw(&c.name, 22.0, W::M).min(b.w - 100.0) + 36.0;
+                let w = d.tw(c.title(), 22.0, W::M).min(b.w - 100.0) + 36.0;
                 let l = r(b.x + 20.0, b.y + 20.0, w, 46.0);
                 d.rect(l, 10.0, 0x0b0b0bd9);
-                d.text(&c.name, l.x + 18.0, l.mid(), 22.0, W::M, WHITE, A::L, w);
+                d.text(c.title(), l.x + 18.0, l.mid(), 22.0, W::M, WHITE, A::L, w);
             }
             d.hit(b, 0, i)
         }
@@ -271,7 +271,7 @@ impl Multi {
         }
         if !self.num.0.is_empty() {
             let n = self.num.0.parse::<usize>().unwrap_or(0);
-            number(d, &self.num.0, self.list.get(n.wrapping_sub(1)).map_or("", |c| &c.name))
+            number(d, &self.num.0, self.list.get(n.wrapping_sub(1)).map_or("", |c| c.title()))
         }
     }
 }

@@ -402,7 +402,7 @@ impl Replay {
                     let ch = &self.chans[x];
                     let b = r(b.x + 22.0, b.y, b.w - 22.0 - 66.0, b.h);
                     let c = line(d, b, at && self.z == Z::Side(false), self.cur == Some(x));
-                    d.text(&ch.name, b.x + 18.0, b.mid(), 20.0, W::M, c, A::L, b.w - 80.0);
+                    d.text(ch.title(), b.x + 18.0, b.mid(), 20.0, W::M, c, A::L, b.w - 80.0);
                     d.text(&format!("{}d", ch.archive_days), b.right() - 14.0, b.mid(), 16.0, W::R, c, A::R, 50.0);
                     let q = r(b.right() + 8.0, b.y, 58.0, b.h);
                     let f = at && self.z == Z::Side(true);
@@ -448,7 +448,7 @@ impl Replay {
             return self.over(d);
         }
         if let Some(c) = self.cur.map(|i| &self.chans[i]) {
-            d.text(&c.name, x0, 90.0, 34.0, W::B, WHITE, A::L, 820.0);
+            d.text(c.title(), x0, 90.0, 34.0, W::B, WHITE, A::L, 820.0);
         }
         // dias
         let s = window(self.di, self.days.len(), 6, 3);
