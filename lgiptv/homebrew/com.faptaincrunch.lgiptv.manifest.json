@@ -1,15 +1,15 @@
 {
   "id": "com.faptaincrunch.lgiptv",
-  "version": "1.1.812",
+  "version": "1.1.813",
   "type": "native",
   "title": "LGIPTV",
   "appDescription": "A fast native IPTV app in English, with Xtream and M3U support.",
   "iconUri": "https://raw.githubusercontent.com/faptaincrunch/webos-apps/main/lgiptv/homebrew/icon.png",
   "sourceUrl": "https://github.com/faptaincrunch/webos-apps/tree/main/lgiptv",
   "rootRequired": false,
-  "ipkUrl": "com.faptaincrunch.lgiptv_1.1.812_arm.ipk",
+  "ipkUrl": "com.faptaincrunch.lgiptv_1.1.813_arm.ipk",
   "ipkHash": {
-    "sha256": "bfd6faad4e858faae5cf3eacad734e9278faa09a889e7c968aeb83ce6919c310"
+    "sha256": "edbe755017619b48ed6f55381f26d02e1cb319061d6608c3e9b5433790cc4562"
   },
-  "ipkSize": 3366542
+  "ipkSize": 3390402
 }

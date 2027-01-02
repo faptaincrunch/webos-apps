@@ -3,7 +3,7 @@
 //! Posição: `pos` só recebe tempos confirmados pelo player. Durante um avanço (ou a retomada inicial)
 //! os tempos antigos que ainda chegam são ignorados, para nunca salvar um ponto errado.
 use super::*;
-use crate::catalog::{Chan, Item, Kind, Series, Sub};
+use crate::catalog::{Chan, Item, Kind, Live, Series, Sub};
 use crate::dl::SCREEN;
 use crate::epg::now_next;
 use crate::library::{self as lib, Meta};
@@ -140,6 +140,8 @@ pub struct Player {
     found: Option<Result<Vec<Found>, String>>,
     prefs_done: bool,
     pub segs: Vec<Seg>,
+    /// the skip on screen
+    offer: Option<usize>,
     fetched: Vec<Seg>,
     /// achados na legenda
     heard: Vec<Seg>,
@@ -214,6 +216,7 @@ impl Player {
             found: None,
             prefs_done: false,
             segs: vec![],
+            offer: None,
             fetched: vec![],
             heard: vec![],
             learn: None,
@@ -288,7 +291,7 @@ impl Player {
     }
     /// Pulo disponível agora: (tipo, vira "próximo episódio").
     fn pill(&self, t: f64) -> Option<(usize, bool)> {
-        if self.seek.is_some() || self.state == State::Ended {
+        if self.seek.is_some() || !matches!(self.state, State::Playing | State::Paused) {
             return None;
         }
         let osd = t < self.osd;
@@ -461,7 +464,31 @@ impl App {
         }
     }
     pub fn play_random_fav(&mut self) {
-        let Some(l) = self.home.live.clone() else { return };
+        if let Some(l) = self.home.live.clone() {
+            return self.play_fav_of(&l);
+        }
+        // Only the Live tab keeps the channel list: elsewhere it is fetched now.
+        let Some(c) = self.ctx.clone() else { return self.say("Set up your playlist in Settings.") };
+        self.say("Finding a favorite channel…");
+        let (era, tab) = (self.era, self.home.tab);
+        self.jobs.run(
+            move || c.live(),
+            move |a, r| {
+                // The person has moved on.
+                if a.era != era || a.home.tab != tab || a.player.is_some() || !a.pages.is_empty() {
+                    return;
+                }
+                match r {
+                    Ok(mut l) => {
+                        crate::names::label(&mut l.chans);
+                        a.play_fav_of(&l)
+                    }
+                    Err(e) => a.say(format!("Couldn't load the channels. {e}")),
+                }
+            },
+        )
+    }
+    fn play_fav_of(&mut self, l: &Live) {
         let v = lib::fav_channels(&self.st, &l.chans);
         if v.is_empty() {
             return self.say("No favorite channels.");
@@ -471,7 +498,8 @@ impl App {
         if v.len() > 1 && Some(&l.chans[v[i]].id) == now.as_ref() {
             i = (i + 1) % v.len()
         }
-        self.play_live(v.iter().map(|x| l.chans[*x].clone()).collect(), i)
+        self.play_live(v.iter().map(|x| l.chans[*x].clone()).collect(), i);
+        self.yellow = true
     }
     fn with_player(&mut self, id: u64, f: impl FnOnce(&mut Player, &crate::store::Store)) {
         if let Some(p) = self.player.as_mut().filter(|p| p.id == id) {
@@ -499,6 +527,7 @@ impl App {
     }
     pub fn close_player(&mut self) {
         let Some(p) = self.player.take() else { return };
+        let yellow = std::mem::take(&mut self.yellow);
         self.dirty = true;
         let Some((list, i)) = &p.live else {
             self.media.close(0);
@@ -511,7 +540,8 @@ impl App {
             return self.refresh();
         };
         let c = list[*i].clone();
-        if let Some(l) = self.home.live.clone()
+        if !yellow
+            && let Some(l) = self.home.live.clone()
             && let Some(x) = self.home.chans.iter().position(|x| l.chans[*x].id == c.id)
         {
             self.home.chan = x
@@ -529,8 +559,14 @@ impl App {
             })
         } else {
             self.media.close(0);
-            let m = self.home.mode.clone();
-            self.set_live(&m, true)
+            // Only the Live tab has a channel list. Elsewhere the focus would land on a row that does not
+            // exist, and the arrows and OK would stop responding.
+            if self.home.tab == 1 {
+                let m = self.home.mode.clone();
+                self.set_live(&m, true)
+            } else {
+                self.refresh()
+            }
         }
     }
     /// Sai do player guardando a posição.
@@ -981,6 +1017,18 @@ impl App {
         let Some(p) = &mut self.player else { return };
         let osd = p.osd_on(t);
         let cue = subs::active(&p.cues, p.pos - p.look.delay).fold(0usize, |a, c| a * 31 + (c.start * 100.0) as usize + 1);
+        // A skip that shows up is ready for OK, unless another button has the focus.
+        let offer = p.pill(t).map(|x| x.0);
+        if offer != p.offer {
+            p.offer = offer;
+            if offer.is_some() && p.focus == F::Play && p.state == State::Playing {
+                p.focus = F::Skip;
+                self.dirty = true
+            } else if offer.is_none() && p.focus == F::Skip {
+                p.focus = F::Play;
+                self.dirty = true
+            }
+        }
         let sig = (if osd { p.shown() as i64 } else { -1 }, cue, p.pill(t).map_or(String::new(), |x| format!("{x:?}")), if p.next_at > 0.0 { (p.next_at - t).ceil() as i64 } else { -1 });
         if sig != p.sig {
             p.sig = sig;
@@ -1109,6 +1157,12 @@ impl App {
             Key::Yellow => return self.press(F::Subs),
             Key::Blue if p.m.is_ep() => return self.press(F::Skips),
             Key::Red if !p.is_live() => return self.press(F::Speed),
+            Key::Digit(d) if !p.is_live() && p.dur > 0.0 && d <= 9 => {
+                let to = (p.dur * (d as f64) / 10.0).clamp(0.0, (p.dur - 1.0).max(0.0));
+                p.scrub = None;
+                self.say(if d == 0 { "Start".into() } else { format!("{d}0%") });
+                return self.seek_to(to, 0.0);
+            }
             Key::Left | Key::Right | Key::Up | Key::Down | Key::Ok => {}
             _ => return,
         }

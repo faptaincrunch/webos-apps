@@ -660,3 +660,138 @@ fn back_in_the_guide_returns_to_the_channel() {
     assert!(t.a.player.is_none() && t.a.pages.is_empty() && t.a.home.tab == 0);
     assert!(t.a.media.history().last().unwrap().starts_with("close"));
 }
+#[test]
+fn ok_pula_a_abertura_logo_ao_entrar() {
+    let mut t = start();
+    t.play_t9e2();
+    let m = t.pl().m.clone();
+    crate::skip::set_fix(&t.a.st, &m, 0, "start", 0.0, true);
+    crate::skip::set_fix(&t.a.st, &m, 0, "end", 90.0, true);
+    t.k(&[Stop, Ok]);
+    t.until("vídeo", |a| a.player.as_ref().is_some_and(|p| p.state == State::Playing && !p.segs.is_empty()));
+    t.wait(0.3);
+    // Os controles ainda estão na tela, e o OK já é do botão de pular.
+    assert!(t.pl().osd_on(t.t) && t.see().contains("Skip intro"));
+    assert_eq!(t.pl().focus, F::Skip);
+    t.k(&[Ok]);
+    t.wait(1.0);
+    assert!((t.pl().pos - 90.0).abs() < 4.0 && t.pl().state == State::Playing, "{}", t.pl().pos);
+    assert_eq!(t.pl().focus, F::Play);
+}
+#[test]
+fn lista_de_episodios_tenta_de_novo_sozinha() {
+    let n = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let m = n.clone();
+    let url = crate::net::fake(move |p, _| match p {
+        _ if p.contains("get_series_info") && m.fetch_add(1, Ordering::Relaxed) < 2 => (503, String::new()),
+        _ if p.contains("player_api") => (200, api(p).to_string()),
+        _ => (404, String::new()),
+    });
+    let mut t = boot(temp(), Arc::new(AtomicBool::new(false)), &url);
+    t.a.link(r#"{"action":"play_series","series_id":"24","title":"Mar Aberto"}"#);
+    let end = std::time::Instant::now() + Duration::from_secs(8);
+    while !matches!(t.a.pages.last(), Some(Page::Detail(d)) if d.series.is_some()) {
+        assert!(std::time::Instant::now() < end && !t.see().contains("Couldn't"), "{}", t.see());
+        std::thread::sleep(Duration::from_millis(20));
+        t.step(0.02)
+    }
+    assert!(n.load(Ordering::Relaxed) >= 3);
+}
+#[test]
+fn episodios_vistos_aparecem_na_lista() {
+    let mut t = start();
+    let ep = |id: &str, n| lib::Meta { kind: "episode".into(), id: id.into(), series_id: "24".into(), season: 9, episode: n, ..Default::default() };
+    lib::save_progress(&t.a.st, &ep("903", 3), 1425.0, 1430.0, false, None);
+    lib::save_progress(&t.a.st, &ep("910", 10), 754.0, 1430.0, false, None);
+    lib::save_progress(&t.a.st, &ep("901", 1), 60.0, 1430.0, false, None);
+    t.open_show();
+    let s = t.see();
+    assert!(s.contains("Watched") && s.contains("Stopped at 12:34") && s.contains("Stopped at 1:00"), "{s}");
+    assert!(s.contains("Furthest: season 9, episode 10, stopped at 12:34"), "{s}");
+}
+#[test]
+fn voltar_do_canal_vai_para_onde_o_amarelo_foi_apertado() {
+    // Aqui dentro: a mesma aba, a mesma linha e o mesmo item.
+    let mut t = start();
+    t.a.st.set("iptv_favorites", json!([]));
+    t.step(0.1);
+    t.a.open_tab(1);
+    t.until("canais", |a| !a.home.chans.is_empty());
+    for n in 0..3 {
+        t.k(&[Red, Down]);
+        assert_eq!(lib::fav_channels(&t.a.st, &t.a.home.live.clone().unwrap().chans).len(), n + 1);
+    }
+    t.k(&[Down, Down]);
+    let here = |t: &T| (t.a.home.tab, t.a.home.y, t.a.home.x, t.a.home.chan, t.a.home.mode.clone());
+    for tab in [1, 2, 0] {
+        if tab != 1 {
+            t.a.open_tab(tab);
+            t.wait(0.3);
+            std::thread::sleep(Duration::from_millis(100));
+            t.wait(0.3);
+            t.k(&[Down]);
+        }
+        let was = here(&t);
+        t.k(&[Yellow]);
+        t.until("canal favorito", |a| a.player.is_some());
+        t.wait(8.0);
+        t.k(&[Back]);
+        assert!(t.a.player.is_none() && !t.a.quit);
+        assert_eq!(here(&t), was);
+    }
+    // Um canal escolhido na lista volta para a lista, no canal que ficou na tela.
+    let mut t = start();
+    t.step(0.1);
+    t.a.open_tab(1);
+    t.until("canais", |a| !a.home.chans.is_empty());
+    t.k(&[Ok, Down, Down]);
+    t.wait(8.0);
+    t.k(&[Back]);
+    assert!(!t.a.quit);
+    assert_eq!(t.a.home.chan, 2);
+}
+#[test]
+fn voltar_do_canal_nao_deixa_a_tela_presa() {
+    // Os canais ainda não foram carregados: é o que acontece ao abrir pelo MonsLuma.
+    for tab in [0, 2, 3, 4] {
+        let mut t = start();
+        t.step(0.1);
+        if tab > 0 {
+            t.a.open_tab(tab);
+        }
+        t.wait(0.3);
+        assert!(t.a.home.live.is_none());
+        t.a.play_channel("7", "Canal 7", "http://x/7.ts");
+        t.wait(8.0);
+        t.a.leave_player();
+        t.wait(0.3);
+        assert!(t.a.player.is_none());
+        assert_ne!(t.a.home.y, 9, "aba {tab}: linha que só existe no Ao vivo");
+        if tab == 0 {
+            anda(&mut t);
+            t.k(&[Down, Up]);
+            assert_eq!(t.a.home.y, 1);
+        }
+    }
+}
+fn anda(t: &mut T) {
+    let at = |t: &T| (t.a.home.tab, t.a.home.y, t.a.home.x, t.a.home.chan);
+    let was = at(t);
+    t.k(&[Up]);
+    let up = at(t);
+    t.k(&[Down]);
+    assert!(was != up || at(t) != was, "as setas não movem o foco: {was:?}");
+}
+#[test]
+fn number_keys_jump_in_movies_and_series_only() {
+    let mut t = start();
+    t.play_t9e2();
+    t.wait(1.0);
+    let dur = t.pl().dur;
+    t.k(&[Digit(5)]);
+    t.wait(1.5);
+    assert!((t.pl().pos - dur / 2.0).abs() < 5.0, "{} of {dur}", t.pl().pos);
+    t.k(&[Digit(0)]);
+    t.wait(1.5);
+    assert!(t.pl().pos < 5.0);
+}

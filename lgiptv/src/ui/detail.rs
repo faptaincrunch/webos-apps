@@ -5,7 +5,7 @@ use crate::catalog::{Item, Kind, Movie, Series};
 use crate::dl::SCREEN;
 use crate::images::Size;
 use crate::library as lib;
-use crate::util::J;
+use crate::util::{J, clock};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -49,7 +49,7 @@ impl App {
             }
         };
         if show {
-            self.jobs.run(move || c.series(&it.id), move |a, r| {
+            self.jobs.run(move || c.series_sure(&it.id), move |a, r| {
                 if let Ok(s) = &r {
                     a.got_info(&Item { ..it_of(s, a) }, Some(s.info.clone()))
                 }
@@ -270,7 +270,14 @@ impl Detail {
         d.text(&if *sn == 0 { "Specials".into() } else { format!("Season {sn}") }, 488.0, 202.0, 30.0, W::B, WHITE, A::L, 700.0);
         d.text(&format!("{} / {}", self.ei + 1, eps.len()), 1500.0, 202.0, 19.0, W::R, 0xb4b4b4ff, A::R, 200.0);
         let start = window(self.ei, eps.len(), EPS, 1);
-        let prog = a.st.get("vod_progress");
+        let prog = lib::history(&a.st, &s.id);
+        // Went back to an earlier episode? The furthest one stays in sight.
+        let at = |e: &serde_json::Value| (e.n("season") as i64, e.n("episode") as i64);
+        let last = lib::series_progress(&a.st, &s.id);
+        if let Some((e, (sn, n))) = prog.values().max_by_key(|e| at(e)).map(|e| (e, at(e))).filter(|x| last.as_ref().is_some_and(|l| x.1 > at(l))) {
+            let how = if e.on("seen") { "watched".into() } else { format!("stopped at {}", clock(e.n("pos"))) };
+            d.text(&format!("Furthest: season {sn}, episode {n}, {how}"), 1380.0, 202.0, 19.0, W::M, 0xff7496ff, A::R, 640.0);
+        }
         for j in 0..(EPS + 1).min(eps.len() - start) {
             let i = start + j;
             let e = &eps[i];
@@ -295,13 +302,23 @@ impl Detail {
             }
             d.text(&e.num.to_string(), b.x + 262.0, b.mid(), 21.5, W::M, if f { c } else { 0xc8c8c8ff }, A::C, 90.0);
             d.text(&e.title, b.x + 312.0, b.y + 52.0, 22.5, W::B, c, A::L, 520.0);
-            d.text(&format!("Season {} · Episode {}", sn, e.num), b.x + 312.0, b.y + 87.0, 18.0, W::R, if f { 0x434343ff } else { 0xc8c8c8ff }, A::L, 520.0);
+            let p = prog.get(&e.id);
+            let mut line = format!("Season {} · Episode {}", sn, e.num);
+            if let Some(p) = p {
+                if p.n("pos") > 5.0 {
+                    line += &format!(" · Stopped at {}", clock(p.n("pos")))
+                }
+                if p.on("seen") {
+                    line += " · Watched"
+                }
+            }
+            d.text(&line, b.x + 312.0, b.y + 87.0, 18.0, W::R, if f { 0x434343ff } else if p.is_some() { 0xff7496ff } else { 0xc8c8c8ff }, A::L, 520.0);
             if e.secs >= 60.0 {
                 d.text(&format!("{} min", (e.secs / 60.0).round()), b.right() - 62.0, b.mid(), 20.0, W::R, c, A::R, 120.0);
             }
             d.icon("play", b.right() - 32.0, b.mid(), 17.0, if f { c } else { PINK });
-            if let Some(p) = prog.as_ref().and_then(|p| p.get(format!("e:{}", e.id))).filter(|p| p.n("dur") > 0.0 && p.n("pos") > 0.0) {
-                let k = (p.n("pos") / p.n("dur")).min(1.0) as f32;
+            if let Some(p) = p.filter(|p| p.on("seen") || p.n("dur") > 0.0 && p.n("pos") > 0.0) {
+                let k = if p.n("pos") > 5.0 && p.n("dur") > 0.0 { (p.n("pos") / p.n("dur")).min(1.0) as f32 } else { 1.0 };
                 d.rect(r(b.x + 12.0, b.bottom() - 5.0, (b.w - 24.0) * k, 5.0), 2.5, PINK)
             }
             d.hit(b, 3, i)

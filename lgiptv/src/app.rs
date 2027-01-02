@@ -129,6 +129,8 @@ pub struct App {
     pub dirty: bool,
     pub quit: bool,
     last_link: (String, i64),
+    /// The channel was opened with the yellow button: Back returns to the same place, same item.
+    pub yellow: bool,
     next_sync: f64,
     minute: i64,
     pub hidden: bool,
@@ -166,6 +168,7 @@ impl App {
             dirty: true,
             quit: false,
             last_link: Default::default(),
+            yellow: false,
             next_sync: 0.5,
             minute: 0,
             hidden: false,

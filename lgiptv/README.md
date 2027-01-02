@@ -15,6 +15,7 @@ Changes from the original:
 - Back in the guide returns to the channel that is on, full screen; the Home button above the list leaves the guide
 - compiled for webOS 24 and newer TVs
 - its own app ID (`com.faptaincrunch.lgiptv`), so it installs beside the original
+- taken from the original 1.2.7 (190506b): episode history, OK skips the intro, number keys jump in movies and series, retries for the episode list, and the yellow button working from every page
 
 The app comes with no channels or accounts. Add your own Xtream login or M3U playlist in **Settings**.
 
