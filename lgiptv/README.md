@@ -10,7 +10,7 @@ Changes from the original:
 - English text on the TV and on the phone setup page
 - 12-hour times and month/day dates
 - US new releases and artwork; the subtitle option looks for English
-- shorter channel names on screen (country and quality tags only where channels would look the same), grays for shows and red only for the channel that is on, and the green button opens the guide from Live
+- shorter channel names on screen (country and quality tags only where channels would look the same), gray shows with the selected row and the channel that is on in red, and the green button opens the guide from Live
 - a fresh launch opens the guide
 - Back in the guide returns to the channel that is on, full screen; the Home button above the list leaves the guide
 - compiled for webOS 24 and newer TVs

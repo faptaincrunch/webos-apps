@@ -541,7 +541,7 @@ impl Guide {
         let start = self.start();
         // Agora: marca na régua. Uma linha até embaixo cortaria os nomes dos programas.
         if t >= t0 && t < t0 + SPAN {
-            d.rect(r(px(t) - 6.0, 371.0, 12.0, 5.0), 2.5, WHITE)
+            d.rect(r(px(t) - 6.0, 371.0, 12.0, 5.0), 2.5, PINK)
         }
         for j in 0..ROWS.min(self.list.len()) {
             let i = start + j;
@@ -571,7 +571,7 @@ impl Guide {
             d.clip(Some(r(sx, y, sw, 72.0)));
             d.hit(r(sx, y, sw, 72.0), 1, i);
             // O fundo vai sempre de ponta a ponta: falha na programação não vira buraco.
-            d.rect(r(sx, y, sw, 72.0), 10.0, 0x171717ff);
+            d.rect(r(sx, y, sw, 72.0), 10.0, if f { 0x2b131dff } else { 0x171717ff });
             match g.as_ref().filter(|g| !g.is_empty()) {
                 None => {
                     d.text(if g.is_some() { "No guide information" } else { "Loading…" }, sx + 14.0, y + 36.0, 23.0, W::R, 0x888888ff, A::L, 400.0);
@@ -582,15 +582,15 @@ impl Guide {
                         let gap = if p.stop >= t0 + SPAN { 0.0 } else { 4.0 };
                         let q = r(x0, y, (x1 - x0 - gap).max(2.0), 72.0);
                         let live = p.start <= t && p.stop > t;
-                        // Grays only: in the list, red is for the channel that is on. The selected row is lighter.
+                        // Gray, except the selected row: its red goes along wherever the list or the time scrolls.
                         let shade = match (live, p.stop <= t) {
-                            (true, _) => [0x303030ff, 0x4a4a4aff],
-                            (_, true) => [0x151515ff, 0x262626ff],
-                            _ => [0x1f1f1fff, 0x363636ff],
+                            (true, _) => [0x303030ff, 0x5c2339ff],
+                            (_, true) => [0x151515ff, 0x241119ff],
+                            _ => [0x1f1f1fff, 0x3b1828ff],
                         };
                         d.rect(q, 10.0, shade[f as usize]);
                         if live {
-                            d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, if here { PINK } else { 0x9a9a9aff })
+                            d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, if here || f { PINK } else { 0x9a9a9aff })
                         }
                         let tc = if p.stop <= t { 0x888888ff } else { WHITE };
                         d.text(&p.title, q.x + 14.0, y + 25.0, 25.0, W::M, tc, A::L, q.w - 24.0);
