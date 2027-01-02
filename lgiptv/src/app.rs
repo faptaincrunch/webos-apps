@@ -393,7 +393,7 @@ impl App {
             let w = d.tw(&s, 22.0, crate::font::W::M).min(1200.0);
             let b = crate::dl::r(800.0 - w / 2.0 - 28.0, 795.0, w + 56.0, 62.0);
             d.rect(b, 12.0, 0xffffffff);
-            d.text(&s, 800.0, b.mid(), 22.0, crate::font::W::M, 0x07101bff, crate::dl::A::C, 1201.0);
+            d.text(&s, 800.0, b.mid(), 22.0, crate::font::W::M, 0x0f0f0fff, crate::dl::A::C, 1201.0);
         }
         self.dirty = false;
         if self.covers_dirty {

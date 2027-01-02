@@ -12,6 +12,7 @@ Changes from the original:
 - US new releases and artwork; the subtitle option looks for English
 - a line at the current time in the guide, and the green button opens the guide from Live
 - a fresh launch opens the guide
+- Back in the guide returns to the channel that is on, full screen; the Home button above the list leaves the guide
 - compiled for webOS 24 and newer TVs
 - its own app ID (`com.faptaincrunch.lgiptv`), so it installs beside the original
 

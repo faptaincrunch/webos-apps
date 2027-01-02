@@ -163,7 +163,7 @@ impl Dl {
     pub fn ring(&mut self, a: R, rad: f32, dark: f32, white: f32) {
         self.rect(a.grow(dark + white), rad + dark + white, 0xffffffff);
         if dark > 0.0 {
-            self.rect(a.grow(dark), rad + dark, 0x080b12ff)
+            self.rect(a.grow(dark), rad + dark, 0x0b0b0bff)
         }
     }
     pub fn hole(&mut self, a: R, rad: f32) {

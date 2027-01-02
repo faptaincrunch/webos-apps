@@ -242,10 +242,10 @@ impl Detail {
         d.hit(b, 0, 2)
     }
     fn draw_series(&mut self, a: &mut App, d: &mut Dl) {
-        d.vgrad(r(0.0, 0.0, 1600.0, 333.0), 0.0, 0x080b1242, 0x080b12ba);
-        d.vgrad(r(0.0, 333.0, 1600.0, 477.0), 0.0, 0x080b12ba, BG);
+        d.vgrad(r(0.0, 0.0, 1600.0, 333.0), 0.0, 0x0b0b0b42, 0x0b0b0bba);
+        d.vgrad(r(0.0, 333.0, 1600.0, 477.0), 0.0, 0x0b0b0bba, BG);
         d.rect(r(0.0, 810.0, 1600.0, 90.0), 0.0, BG);
-        d.hgrad(SCREEN, 0x080b12ff, 0x080b1200);
+        d.hgrad(SCREEN, 0x0b0b0bff, 0x0b0b0b00);
         self.top(a, d, &self.item.name);
         if !self.status.is_empty() {
             d.text(&self.status, 100.0, 262.0, 22.0, W::R, DIM, A::L, 1300.0);
@@ -261,14 +261,14 @@ impl Detail {
             if f {
                 d.ring(b, 12.0, 2.0, 3.0)
             }
-            d.bordered(b, 12.0, if ch { 0x361829ff } else { 0x192131ff }, 1.0, if ch { 0x4a2838ff } else { 0x2c3547ff });
+            d.bordered(b, 12.0, if ch { 0x361829ff } else { 0x202020ff }, 1.0, if ch { 0x4a2838ff } else { 0x343434ff });
             let n = s.seasons[i].0;
             d.text(&if n == 0 { "Specials".into() } else { format!("Season {n}") }, b.x + 22.0, b.mid(), 21.5, W::M, if ch { 0xff7496ff } else { WHITE }, A::L, 280.0);
             d.hit(b, 2, i)
         }
         let (sn, eps) = &s.seasons[self.si];
         d.text(&if *sn == 0 { "Specials".into() } else { format!("Season {sn}") }, 488.0, 202.0, 30.0, W::B, WHITE, A::L, 700.0);
-        d.text(&format!("{} / {}", self.ei + 1, eps.len()), 1500.0, 202.0, 19.0, W::R, 0xadb5c4ff, A::R, 200.0);
+        d.text(&format!("{} / {}", self.ei + 1, eps.len()), 1500.0, 202.0, 19.0, W::R, 0xb4b4b4ff, A::R, 200.0);
         let start = window(self.ei, eps.len(), EPS, 1);
         let prog = a.st.get("vod_progress");
         for j in 0..(EPS + 1).min(eps.len() - start) {
@@ -285,17 +285,17 @@ impl Detail {
                 d.ring(b, 12.0, 2.0, 3.0);
                 d.rect(b, 12.0, WHITE)
             } else {
-                d.bordered(b, 12.0, 0x131a27e3, 1.0, 0x263044e3)
+                d.bordered(b, 12.0, 0x191919e3, 1.0, 0x2f2f2fe3)
             }
-            let c = if f { 0x0a101cff } else { WHITE };
+            let c = if f { 0x101010ff } else { WHITE };
             let q = r(b.x + 20.0, b.y + 16.0, 192.0, 108.0);
-            d.rect(q, 8.0, 0x1e2738ff);
+            d.rect(q, 8.0, 0x262626ff);
             if let Ok(t) = t {
                 d.cover(q, 8.0, t, 0.3, WHITE)
             }
-            d.text(&e.num.to_string(), b.x + 262.0, b.mid(), 21.5, W::M, if f { c } else { 0xc1c9d8ff }, A::C, 90.0);
+            d.text(&e.num.to_string(), b.x + 262.0, b.mid(), 21.5, W::M, if f { c } else { 0xc8c8c8ff }, A::C, 90.0);
             d.text(&e.title, b.x + 312.0, b.y + 52.0, 22.5, W::B, c, A::L, 520.0);
-            d.text(&format!("Season {} · Episode {}", sn, e.num), b.x + 312.0, b.y + 87.0, 18.0, W::R, if f { 0x3c4354ff } else { 0xc3c8d2ff }, A::L, 520.0);
+            d.text(&format!("Season {} · Episode {}", sn, e.num), b.x + 312.0, b.y + 87.0, 18.0, W::R, if f { 0x434343ff } else { 0xc8c8c8ff }, A::L, 520.0);
             if e.secs >= 60.0 {
                 d.text(&format!("{} min", (e.secs / 60.0).round()), b.right() - 62.0, b.mid(), 20.0, W::R, c, A::R, 120.0);
             }
@@ -308,12 +308,12 @@ impl Detail {
         }
     }
     fn draw_movie(&mut self, a: &mut App, d: &mut Dl, x: &crate::catalog::Info) {
-        d.rect(SCREEN, 0.0, 0x080b1266);
+        d.rect(SCREEN, 0.0, 0x0b0b0b66);
         veil(d);
         self.top(a, d, "Back");
         let u = a.ctx.as_ref().map_or(String::new(), |c| c.cfg.abs(if self.item.icon.is_empty() { &x.cover } else { &self.item.icon }));
         let p = r(88.0, 200.0, 360.0, 540.0);
-        d.rect(p, 16.0, 0x1e2738ff);
+        d.rect(p, 16.0, 0x262626ff);
         if let Ok(t) = a.imgs.get(&u, Size::Wide) {
             d.cover(p, 16.0, t, 0.5, WHITE)
         }
@@ -339,10 +339,10 @@ impl Detail {
             bx += w + 12.0
         }
         y += 58.0;
-        let n = d.para(&x.plot, lx, y, 22.0, W::R, 0xe1e5ecff, 900.0, 5, 33.0);
+        let n = d.para(&x.plot, lx, y, 22.0, W::R, 0xe5e5e5ff, 900.0, 5, 33.0);
         y += 33.0 * n as f32 + 12.0;
         if !x.cast.is_empty() {
-            d.text("Cast", lx, y, 18.0, W::M, 0xacb4c6ff, A::L, 90.0);
+            d.text("Cast", lx, y, 18.0, W::M, 0xb4b4b4ff, A::L, 90.0);
             d.text(&x.cast, lx + 84.0, y, 18.0, W::R, WHITE, A::L, 820.0);
             y += 34.0
         }
@@ -359,7 +359,7 @@ impl Detail {
         d.hit(b2, 1, 1);
         if let Some(e) = e.filter(|e| e.n("dur") > 0.0) {
             meter(d, r(lx, y + 95.0, 190.0, 5.0), e.n("pos") / e.n("dur"));
-            d.text(&format!("{} min left", ((e.n("dur") - e.n("pos")) / 60.0).ceil()), lx + 206.0, y + 97.0, 19.0, W::R, 0xdae0ebff, A::L, 300.0);
+            d.text(&format!("{} min left", ((e.n("dur") - e.n("pos")) / 60.0).ceil()), lx + 206.0, y + 97.0, 19.0, W::R, 0xe0e0e0ff, A::L, 300.0);
         }
     }
 }

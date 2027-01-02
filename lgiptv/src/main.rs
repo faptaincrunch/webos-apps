@@ -195,7 +195,7 @@ fn run() -> Result<(), String> {
     // Primeira troca já aqui: é ela que faz a TV mostrar a janela e entregar as teclas ao app.
     let _ = video.gl_set_swap_interval(0);
     unsafe {
-        gl::ClearColor(0.031, 0.043, 0.071, 1.0);
+        gl::ClearColor(0.043, 0.043, 0.043, 1.0);
         gl::Clear(gl::COLOR_BUFFER_BIT)
     }
     win.gl_swap_window();

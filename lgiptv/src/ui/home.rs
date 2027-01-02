@@ -1008,9 +1008,9 @@ impl App {
             let c = if on || !browse && i == h.tab {
                 WHITE
             } else if browse {
-                0xacb4c6ff
+                0xb4b4b4ff
             } else {
-                0xd9dde5ff
+                0xddddddff
             };
             let b = if i < 5 {
                 let w = d.text(n, x, 55.0, 21.0, W::M, c, A::L, 300.0);
@@ -1068,8 +1068,8 @@ impl App {
             }
         }
         if !art {
-            d.hgrad(r(500.0, 0.0, 800.0, 744.0), BG, 0x1d2c3dff);
-            d.hgrad(r(1300.0, 0.0, 300.0, 744.0), 0x1d2c3dff, 0x162130ff)
+            d.hgrad(r(500.0, 0.0, 800.0, 744.0), BG, 0x2a2a2aff);
+            d.hgrad(r(1300.0, 0.0, 300.0, 744.0), 0x2a2a2aff, 0x202020ff)
         }
         veil(d);
         // destaque
@@ -1108,7 +1108,7 @@ impl App {
         let syn = d.f.wrap(&plot, 23.0, W::R, 0.0, 627.0, 2);
         let hh = 29.0 + 16.0 + lh * lines.len() as f32 + 20.0 + 33.4 * syn.len() as f32 + 26.0 + 64.0 + 45.0;
         let mut y = (555.0 - hh).min(150.0);
-        d.text(&kind, 80.0, y + 14.0, 21.0, W::M, 0xedf0f7ff, A::L, 900.0);
+        d.text(&kind, 80.0, y + 14.0, 21.0, W::M, 0xf0f0f0ff, A::L, 900.0);
         y += 45.0;
         for l in &lines {
             d.styled(l, 80.0 - size * 0.04, y + lh / 2.0, size, W::B, WHITE, A::L, 780.0, if pirate { -4.0 } else { ls }, if pirate { 0.2 } else { 0.0 });
@@ -1116,7 +1116,7 @@ impl App {
         }
         y += 20.0;
         for l in &syn {
-            d.text(l, 80.0, y + 16.7, 23.0, W::R, 0xe1e5ecff, A::L, 700.0);
+            d.text(l, 80.0, y + 16.7, 23.0, W::R, 0xe5e5e5ff, A::L, 700.0);
             y += 33.4
         }
         y += 26.0;
@@ -1134,7 +1134,7 @@ impl App {
                 meter(d, r(80.0, y + 95.0, 190.0, 5.0), e.n("pos") / e.n("dur"));
                 x = 285.0
             }
-            d.text(&left(e), x, y + 97.0, 19.0, W::R, 0xdae0ebff, A::L, 400.0);
+            d.text(&left(e), x, y + 97.0, 19.0, W::R, 0xe0e0e0ff, A::L, 400.0);
         }
         // prateleiras
         let rails = self.rails();
@@ -1146,7 +1146,7 @@ impl App {
                 if on {
                     d.ring(a, 14.0, 4.0, 4.0)
                 }
-                d.vgrad(a, 14.0, 0x223249ff, 0x171f31ff);
+                d.vgrad(a, 14.0, 0x303030ff, 0x1f1f1fff);
                 d.icon(match i { 1 => "signal", 6 => "gear", _ => "play" }, a.x + 49.0, a.y + 88.0, 42.0, 0xff668aff);
                 d.text(NAMES[*i], a.x + 28.0, a.y + 143.0, 28.0, W::M, WHITE, A::L, 280.0);
                 d.hit(a, 2, j)
@@ -1161,7 +1161,7 @@ impl App {
             let top = 590.0 + 275.0 * n as f32 - shift;
             let pos = if self.home.y == row { self.home.x } else { 0 };
             d.text(if cw { "Continue watching" } else { "My List" }, 80.0, top + 18.0, 30.0, W::B, WHITE, A::L, 700.0);
-            d.text(&format!("{} / {len}", pos + 1), 1520.0, top + 18.0, 19.0, W::R, 0xadb5c4ff, A::R, 200.0);
+            d.text(&format!("{} / {len}", pos + 1), 1520.0, top + 18.0, 19.0, W::R, 0xb4b4b4ff, A::R, 200.0);
             let off = pos.saturating_sub(3);
             // Cartões vizinhos ficam prontos antes de aparecer.
             for j in off.saturating_sub(1)..(off + 6).min(len) {
@@ -1179,7 +1179,7 @@ impl App {
                 };
                 tile(d, a, &it.name, &sub, t, on);
                 if let Some(e) = e {
-                    d.bordered(r(a.x + 15.0, a.y + 15.0, 38.0, 38.0), 19.0, 0x10141ce0, 1.0, 0x6d7075ff);
+                    d.bordered(r(a.x + 15.0, a.y + 15.0, 38.0, 38.0), 19.0, 0x141414e0, 1.0, 0x707070ff);
                     d.icon("play", a.x + 35.0, a.y + 34.0, 17.0, WHITE);
                     if e.n("dur") > 0.0 {
                         meter(d, r(a.x + 16.0, a.bottom() - 5.0, 304.0, 5.0), e.n("pos") / e.n("dur"))
@@ -1282,7 +1282,7 @@ impl App {
             let a = r(80.0, 230.0 + 73.0 * j as f32, 420.0, 65.0);
             let on = foc(j + 1, 0);
             let col = line(d, a, on, i == h.chan);
-            let nw = d.text(&format!("{:02}", i + 1), a.x + 19.0, a.mid(), 22.0, W::R, if on && i != h.chan { DARK } else { 0xcbd0dbff }, A::L, 80.0);
+            let nw = d.text(&format!("{:02}", i + 1), a.x + 19.0, a.mid(), 22.0, W::R, if on && i != h.chan { DARK } else { 0xd0d0d0ff }, A::L, 80.0);
             let nx = a.x + 19.0 + nw.max(30.0) + 13.0;
             d.text(&c.name, nx, a.mid(), 22.0, W::B, col, A::L, a.right() - nx - 14.0);
             d.hit(a, j + 1, 0)
@@ -1291,20 +1291,20 @@ impl App {
         if let Some(c) = self.cur_chan().cloned() {
             let (u, art) = self.live_art();
             let b = r(550.0, 224.0, 970.0, 530.0);
-            d.rect(b, 16.0, 0x151d2aff);
+            d.rect(b, 16.0, 0x1c1c1cff);
             // Panorâmica preenche o painel. Logotipo, como na referência: a imagem inteira ocupa o painel, sem limite de ampliação.
             if art == Art::Wide {
                 if let Ok(t) = self.imgs.get(&u, Size::Wide) {
                     d.cover(b, 16.0, t, 0.25, WHITE);
                     // Fotos claras não podem apagar o texto.
-                    d.rect(b, 16.0, 0x06090f4d)
+                    d.rect(b, 16.0, 0x0909094d)
                 }
             } else if art == Art::Icon && let Ok(t) = self.imgs.get(&u, Size::Banner) {
                 let k = (b.w / t.1).min(b.h / t.2);
                 let (w, hh) = (t.1 * k, t.2 * k);
                 d.contain(r(b.x + (b.w - w) / 2.0, b.y + (b.h - hh) / 2.0, w, hh), t, WHITE)
             }
-            d.shade(b, 16.0, 0.0, 1.0, 0x06090f00, 0x06090ff5);
+            d.shade(b, 16.0, 0.0, 1.0, 0x09090900, 0x090909f5);
             // Logotipo oficial: perto do tamanho original, por cima do escurecimento e acima do texto.
             if art == Art::Official && let Ok(t) = self.imgs.get(&u, Size::Banner) {
                 let q = r(b.x + 265.0, b.y + 36.0, 440.0, 180.0);
@@ -1343,7 +1343,7 @@ impl App {
             x += a.w + 24.0
         }
         if n > 0 {
-            d.text(&format!("{} / {n}", self.home.chan + 1), 1520.0, 807.0, 22.0, W::R, 0xd4d9e1ff, A::R, 300.0);
+            d.text(&format!("{} / {n}", self.home.chan + 1), 1520.0, 807.0, 22.0, W::R, 0xd9d9d9ff, A::R, 300.0);
         }
     }
     fn draw_settings(&mut self, d: &mut Dl) {
@@ -1359,13 +1359,13 @@ impl App {
             let c = line(d, a, f, false);
             d.text(t, a.x + 24.0, a.mid(), 22.0, W::M, c, A::L, 480.0);
             let vx = a.right() - 24.0 - if i == 2 { 34.0 } else { 0.0 };
-            d.text(v, vx, a.mid(), 22.0, W::R, if f { DARK } else { 0xacb4c6ff }, A::R, 260.0);
+            d.text(v, vx, a.mid(), 22.0, W::R, if f { DARK } else { 0xb4b4b4ff }, A::R, 260.0);
             if i == 2 {
-                d.icon("right", a.right() - 34.0, a.mid(), 22.0, if f { DARK } else { 0xacb4c6ff })
+                d.icon("right", a.right() - 34.0, a.mid(), 22.0, if f { DARK } else { 0xb4b4b4ff })
             }
             d.hit(a, i + 1, 0)
         }
-        d.para("Leave the format on Automatic. Switch to MPEG-TS or HLS only if live channels don't open.", 104.0, 530.0, 19.0, W::R, 0xacb4c6ff, 700.0, 2, 28.0);
+        d.para("Leave the format on Automatic. Switch to MPEG-TS or HLS only if live channels don't open.", 104.0, 530.0, 19.0, W::R, 0xb4b4b4ff, 700.0, 2, 28.0);
         // lista atual
         d.text("Your playlist", 80.0, 632.0, 30.0, W::B, WHITE, A::L, 600.0);
         let (name, st) = match &self.ctx {
@@ -1377,10 +1377,10 @@ impl App {
         };
         d.text(&name, 80.0, 678.0, 24.0, W::M, WHITE, A::L, 740.0);
         d.para(&st, 80.0, 714.0, 20.0, W::R, DIM, 740.0, 2, 28.0);
-        d.text(&format!("Version {}", self.version), 80.0, 836.0, 18.0, W::R, 0x7f899bff, A::L, 400.0);
+        d.text(&format!("Version {}", self.version), 80.0, 836.0, 18.0, W::R, 0x888888ff, A::L, 400.0);
         // celular
         let b = r(900.0, 135.0, 620.0, 700.0);
-        d.bordered(b, 18.0, 0x101622ff, 1.0, 0x263244ff);
+        d.bordered(b, 18.0, 0x161616ff, 1.0, 0x313131ff);
         let cx = b.x + b.w / 2.0;
         d.text("Set up from your phone", cx, 186.0, 32.0, W::B, WHITE, A::C, 560.0);
         d.text("Scan with your camera, then enter your playlist", cx, 230.0, 21.0, W::R, DIM, A::C, 580.0);
@@ -1406,10 +1406,10 @@ impl App {
                     }
                 }
                 let url = s.url.trim_start_matches("http://").to_string();
-                d.text("Or type this in a browser:", cx, 706.0, 18.0, W::R, 0xacb4c6ff, A::C, 560.0);
+                d.text("Or type this in a browser:", cx, 706.0, 18.0, W::R, 0xb4b4b4ff, A::C, 560.0);
                 d.text(&url, cx, 736.0, 23.0, W::M, WHITE, A::C, 580.0);
-                d.text("Your phone must be on the same Wi-Fi as the TV.", cx, 776.0, 18.0, W::R, 0xacb4c6ff, A::C, 580.0);
-                d.text("The page closes when you leave this screen.", cx, 802.0, 18.0, W::R, 0xacb4c6ff, A::C, 580.0);
+                d.text("Your phone must be on the same Wi-Fi as the TV.", cx, 776.0, 18.0, W::R, 0xb4b4b4ff, A::C, 580.0);
+                d.text("The page closes when you leave this screen.", cx, 802.0, 18.0, W::R, 0xb4b4b4ff, A::C, 580.0);
             }
             (Some(Err(e)), _) => {
                 d.para(e, b.x + 50.0, 440.0, 22.0, W::R, DIM, 520.0, 3, 32.0);
@@ -1423,8 +1423,8 @@ impl App {
         let live = h.tab == 1;
         let pw = if live { 560.0 } else { 690.0 };
         d.hits.clear();
-        d.rect(r(pw, 0.0, 1600.0 - pw, 900.0), 0.0, 0x00040ab3);
-        d.rect(r(0.0, 0.0, pw, 900.0), 0.0, 0x0c111cff);
+        d.rect(r(pw, 0.0, 1600.0 - pw, 900.0), 0.0, 0x040404b3);
+        d.rect(r(0.0, 0.0, pw, 900.0), 0.0, 0x111111ff);
         d.text(&if live { "Live".to_string() } else { format!("{} · All categories", NAMES[h.tab]) }, 42.0, 64.0, 30.0, W::B, WHITE, A::L, pw - 84.0);
         let n = h.menu.len();
         let start = window(w.cur, n, 9, 4);
@@ -1454,7 +1454,7 @@ impl App {
             }
         }
         let foot = if live { "Red: favorite category  ·  Back to close" } else { "OK to choose  ·  Back to close" };
-        d.text(&format!("{} / {n}  ·  {foot}", w.cur + 1), 42.0, 855.0, 18.0, W::R, 0xd5dbe6ff, A::L, pw - 84.0);
+        d.text(&format!("{} / {n}  ·  {foot}", w.cur + 1), 42.0, 855.0, 18.0, W::R, 0xdbdbdbff, A::L, pw - 84.0);
     }
 }
 
@@ -1464,25 +1464,25 @@ fn arrange_plain(st: &crate::store::Store, cats: &[Cat]) -> Vec<Cat> {
     cats.iter().filter(|c| !hid.contains(&c.id)).cloned().collect()
 }
 pub fn veil(d: &mut Dl) {
-    d.vgrad(r(0.0, 0.0, 1600.0, 207.0), 0.0, 0x05080ecc, 0x05080e00);
-    d.hgrad(r(0.0, 0.0, 288.0, 900.0), 0x080b12ff, 0x080b12d9);
-    d.hgrad(r(288.0, 0.0, 336.0, 900.0), 0x080b12d9, 0x080b12a6);
-    d.hgrad(r(624.0, 0.0, 448.0, 900.0), 0x080b12a6, 0x080b1200);
-    d.vgrad(r(0.0, 351.0, 1600.0, 279.0), 0.0, 0x080b1200, 0x080b12e3);
-    d.vgrad(r(0.0, 630.0, 1600.0, 135.0), 0.0, 0x080b12e3, 0x080b12ff);
+    d.vgrad(r(0.0, 0.0, 1600.0, 207.0), 0.0, 0x080808cc, 0x08080800);
+    d.hgrad(r(0.0, 0.0, 288.0, 900.0), 0x0b0b0bff, 0x0b0b0bd9);
+    d.hgrad(r(288.0, 0.0, 336.0, 900.0), 0x0b0b0bd9, 0x0b0b0ba6);
+    d.hgrad(r(624.0, 0.0, 448.0, 900.0), 0x0b0b0ba6, 0x0b0b0b00);
+    d.vgrad(r(0.0, 351.0, 1600.0, 279.0), 0.0, 0x0b0b0b00, 0x0b0b0be3);
+    d.vgrad(r(0.0, 630.0, 1600.0, 135.0), 0.0, 0x0b0b0be3, 0x0b0b0bff);
     d.rect(r(0.0, 765.0, 1600.0, 135.0), 0.0, BG)
 }
 pub fn tile(d: &mut Dl, a: R, name: &str, sub: &str, t: Option<(u32, f32, f32)>, focus: bool) {
     if focus {
         d.ring(a, 14.0, 4.0, 4.0)
     }
-    d.rect(a, 14.0, 0x1e2738ff);
+    d.rect(a, 14.0, 0x262626ff);
     if let Some(t) = t {
         d.cover(a, 14.0, t, 0.3, WHITE)
     }
-    d.shade(a, 14.0, 0.27, 0.59, 0x00030a00, 0x00030a87);
-    d.shade(a, 14.0, 0.59, 1.0, 0x00030a87, 0x03050dfa);
-    d.text(sub, a.x + 18.0, a.bottom() - 29.0, 18.0, W::R, 0xd5dbe6ff, A::L, a.w - 36.0);
+    d.shade(a, 14.0, 0.27, 0.59, 0x03030300, 0x03030387);
+    d.shade(a, 14.0, 0.59, 1.0, 0x03030387, 0x050505fa);
+    d.text(sub, a.x + 18.0, a.bottom() - 29.0, 18.0, W::R, 0xdbdbdbff, A::L, a.w - 36.0);
     d.text(name, a.x + 18.0, a.bottom() - 60.0, 24.0, W::B, WHITE, A::L, a.w - 36.0);
 }
 pub fn year_or(i: &Info, it: &Item) -> String {

@@ -437,7 +437,7 @@ impl Replay {
                     (_, None) => "Loading…".into(),
                     _ => "Nothing aired recently".into(),
                 };
-                d.text(&w, tx, b.y + 87.0, 17.0, W::R, if f { DARK } else { 0xacb4c6ff }, A::L, 660.0);
+                d.text(&w, tx, b.y + 87.0, 17.0, W::R, if f { DARK } else { 0xb4b4b4ff }, A::L, 660.0);
                 d.hit(b, 3, i);
                 let q = r(b.right() + 14.0, b.y, 86.0, b.h);
                 let f = i == self.pin && self.z == Z::Pins(true);
@@ -483,7 +483,7 @@ impl Replay {
         self.over(d)
     }
     fn over(&self, d: &mut Dl) {
-        d.text("OK: watch   ·   Right, then OK on the star: pin the time slot   ·   Back: exit", 80.0, 878.0, 16.0, W::R, 0x8c96a8ff, A::L, 1200.0);
+        d.text("OK: watch   ·   Right, then OK on the star: pin the time slot   ·   Back: exit", 80.0, 878.0, 16.0, W::R, 0x959595ff, A::L, 1200.0);
         if let Some((q, y, x)) = &self.kbd {
             ask_draw(d, "Find channel", q, *y, *x)
         }

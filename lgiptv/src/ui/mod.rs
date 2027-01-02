@@ -13,11 +13,11 @@ use crate::dl::{A, C, Dl, R, alpha, r};
 use crate::font::W;
 use crate::media::Ev;
 
-pub const BG: C = 0x080b12ff;
+pub const BG: C = 0x0b0b0bff;
 pub const PINK: C = 0xff3866ff;
 pub const WHITE: C = 0xffffffff;
-pub const DARK: C = 0x090d16ff;
-pub const DIM: C = 0xced8e5ff;
+pub const DARK: C = 0x0d0d0dff;
+pub const DIM: C = 0xd7d7d7ff;
 
 pub enum Page {
     /// lugar reservado enquanto a tela trata uma tecla
@@ -160,7 +160,7 @@ pub fn btn(d: &mut Dl, a: R, label: &str, icon: Option<&'static str>, focus: boo
         d.ring(a, rad, 3.0, 3.0);
         d.rect(a, rad, WHITE);
         c = DARK;
-        ic = if look == Look::Main { 0xed174dff } else { 0x11151cff }
+        ic = if look == Look::Main { 0xed174dff } else { 0x151515ff }
     } else {
         match look {
             Look::Main => d.rect(a, rad, 0xf42b5cff),
@@ -168,7 +168,7 @@ pub fn btn(d: &mut Dl, a: R, label: &str, icon: Option<&'static str>, focus: boo
                 d.bordered(a, rad, 0x291625ff, 1.0, 0xf03c69ff);
                 (c, ic) = (0xff84a3ff, 0xff84a3ff)
             }
-            Look::Plain => d.bordered(a, rad, 0x28303fff, 1.0, 0x4a5160ff),
+            Look::Plain => d.bordered(a, rad, 0x2f2f2fff, 1.0, 0x515151ff),
         }
     }
     let max = a.w - 28.0 - if icon.is_some() { 39.0 } else { 0.0 };
@@ -187,7 +187,7 @@ pub fn circle(d: &mut Dl, a: R, icon: &'static str, focus: bool) {
         d.ring(a, rad, 3.0, 3.0);
         d.rect(a, rad, WHITE)
     } else {
-        d.bordered(a, rad, 0x28303fff, 2.0, 0xa9adb5ff)
+        d.bordered(a, rad, 0x2f2f2fff, 2.0, 0xadadadff)
     }
     d.icon(icon, a.x + rad, a.mid(), 26.0, if focus { DARK } else { WHITE })
 }
@@ -257,7 +257,7 @@ pub fn kb_type(q: &mut String, row: usize, col: usize) {
 /// Desenha a caixa de texto e as teclas; a linha n do teclado vira a linha `base + n` do foco.
 pub fn kb_draw(d: &mut Dl, x: f32, y: f32, w: f32, q: &str, hint: &str, base: usize, focus: Option<(usize, usize)>) {
     let b = r(x, y, w, 76.0);
-    d.bordered(b, 12.0, 0x151c28ff, 2.0, 0x4d525cff);
+    d.bordered(b, 12.0, 0x1b1b1bff, 2.0, 0x525252ff);
     d.text(if q.is_empty() { hint } else { q }, x + 22.0, b.mid(), 27.0, W::R, WHITE, A::L, w - 44.0);
     for (k, s) in KB.iter().enumerate() {
         let mut kx = x;

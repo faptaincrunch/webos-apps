@@ -414,7 +414,7 @@ fn ao_vivo_favoritos_guia_e_multiview() {
         _ => panic!(),
     }
     assert_eq!(n(&t), before + 1);
-    t.k(&[Back]);
+    t.k(&[Stop]);
     // multiview: quatro janelas, um só som
     t.k(&[Blue]);
     t.wait(12.0);
@@ -547,8 +547,8 @@ fn a_fresh_launch_opens_the_guide() {
     let mut t = start();
     t.a.open_start();
     t.until("guide", guide);
-    t.k(&[Back]);
-    assert!(t.a.pages.is_empty() && t.a.home.tab == 1, "Back leaves the guide for Live");
+    t.k(&[Stop]);
+    assert!(t.a.pages.is_empty() && t.a.home.tab == 1, "Stop leaves the guide for Live");
     // Moving on while the channels load cancels it.
     let mut t = start();
     t.a.open_start();
@@ -634,4 +634,29 @@ fn the_guide_starts_over_after_the_last_channel() {
     t.k(&[Up]);
     assert_eq!(at(&t).0, 0);
     t.see();
+}
+#[test]
+fn back_in_the_guide_returns_to_the_channel() {
+    let mut t = start();
+    t.a.open_start();
+    t.until("guide", |a| a.epg_of("5").is_some());
+    t.wait(1.0);
+    let opens = |t: &T| t.a.media.history().iter().filter(|l| l.starts_with("open")).count();
+    t.k(&[Down, Ok]);
+    t.wait(1.0);
+    let n = opens(&t);
+    // Browsing to another channel does not change what Back returns to, and nothing reopens.
+    t.k(&[Back, Down, Down, Back]);
+    assert_eq!(t.pl().channel().unwrap().name, "Canal 2");
+    // Also from the buttons above the list.
+    t.k(&[Back, Up, Up, Back]);
+    assert_eq!(t.pl().channel().unwrap().name, "Canal 2");
+    assert_eq!(opens(&t), n);
+    // The last button goes to the app's home screen and stops the video.
+    t.k(&[Back, Up, Up]);
+    t.k(&[Right; 9]);
+    t.see();
+    t.k(&[Ok]);
+    assert!(t.a.player.is_none() && t.a.pages.is_empty() && t.a.home.tab == 0);
+    assert!(t.a.media.history().last().unwrap().starts_with("close"));
 }

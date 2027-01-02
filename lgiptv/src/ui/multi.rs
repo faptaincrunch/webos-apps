@@ -242,7 +242,7 @@ impl Multi {
             if i == self.cur && !self.zoom {
                 d.rect(b.grow(4.0), 0.0, WHITE)
             }
-            d.rect(b, 0.0, 0x0c111cff);
+            d.rect(b, 0.0, 0x111111ff);
             let c = &self.list[t.ch];
             match t.state {
                 St::On => d.hole(b, 0.0),
@@ -257,7 +257,7 @@ impl Multi {
             if i == self.cur && self.osd > 0.0 || t.state != St::On {
                 let w = d.tw(&c.name, 22.0, W::M).min(b.w - 100.0) + 36.0;
                 let l = r(b.x + 20.0, b.y + 20.0, w, 46.0);
-                d.rect(l, 10.0, 0x080b12d9);
+                d.rect(l, 10.0, 0x0b0b0bd9);
                 d.text(&c.name, l.x + 18.0, l.mid(), 22.0, W::M, WHITE, A::L, w);
             }
             d.hit(b, 0, i)
@@ -266,7 +266,7 @@ impl Multi {
             let s = "Arrows: switch window   ·   OK: enlarge   ·   CH+/−: change channel   ·   Back: exit";
             let w = d.tw(s, 19.0, W::R) + 50.0;
             let b = r(800.0 - w / 2.0, 832.0, w, 50.0);
-            d.rect(b, 12.0, 0x080b12e6);
+            d.rect(b, 12.0, 0x0b0b0be6);
             d.text(s, 800.0, b.mid(), 19.0, W::R, WHITE, A::C, w);
         }
         if !self.num.0.is_empty() {
@@ -279,7 +279,7 @@ impl Multi {
 pub fn number(d: &mut Dl, n: &str, name: &str) {
     let w = d.tw(name, 24.0, W::M).min(600.0) + d.tw(n, 52.0, W::B) + 90.0;
     let b = r(1540.0 - w, 50.0, w, 96.0);
-    d.rect(b, 14.0, 0x080b12e6);
+    d.rect(b, 14.0, 0x0b0b0be6);
     let nw = d.text(n, b.x + 30.0, b.mid(), 52.0, W::B, WHITE, A::L, 300.0);
     d.text(name, b.x + 54.0 + nw, b.mid(), 24.0, W::M, DIM, A::L, 600.0);
 }

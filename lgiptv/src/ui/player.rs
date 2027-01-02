@@ -1452,11 +1452,11 @@ impl App {
             State::Failed(e) => {
                 d.text(if p.is_live() { "Couldn't open this channel" } else { "Couldn't play this" }, 800.0, 400.0, 38.0, W::B, WHITE, A::C, 1200.0);
                 d.text(e, 800.0, 455.0, 22.0, W::R, DIM, A::C, 1200.0);
-                d.text("OK: try again   ·   Back: exit", 800.0, 500.0, 20.0, W::R, 0xacb4c6ff, A::C, 1200.0);
+                d.text("OK: try again   ·   Back: exit", 800.0, 500.0, 20.0, W::R, 0xb4b4b4ff, A::C, 1200.0);
             }
             _ if p.buffering => {
                 let b = r(690.0, 420.0, 220.0, 60.0);
-                d.rect(b, 12.0, 0x080b12cc);
+                d.rect(b, 12.0, 0x0b0b0bcc);
                 d.text("Loading…", 800.0, 450.0, 22.0, W::M, WHITE, A::C, 210.0);
             }
             _ => {}
@@ -1472,7 +1472,7 @@ impl App {
             if !osd {
                 d.ring(b, 14.0, 0.0, 3.0)
             }
-            d.rect(b, 14.0, if osd { 0x101622f2 } else { WHITE });
+            d.rect(b, 14.0, if osd { 0x161616f2 } else { WHITE });
             let c = if osd { WHITE } else { DARK };
             d.icon(ic, b.x + 38.0, b.mid(), 26.0, c);
             d.text(&s, b.x + 64.0, b.mid(), 23.0, W::B, c, A::L, w);
@@ -1480,7 +1480,7 @@ impl App {
         }
         if p.card > 0.0 {
             let b = r(940.0, 560.0, 596.0, 236.0);
-            d.bordered(b, 18.0, 0x101622ff, 1.0, 0x263244ff);
+            d.bordered(b, 18.0, 0x161616ff, 1.0, 0x313131ff);
             d.text("Next episode", b.x + 34.0, b.y + 44.0, 19.0, W::M, 0xff7194ff, A::L, 520.0);
             let n = p.near(1).and_then(|(a, c)| p.series.as_ref().map(|s| &s.0.seasons[a].1[c])).map_or(String::new(), |e| if e.title == format!("Episode {}", e.num) { e.title.clone() } else { format!("Episode {} · {}", e.num, e.title) });
             d.text(&n, b.x + 34.0, b.y + 88.0, 27.0, W::B, WHITE, A::L, 528.0);
@@ -1494,7 +1494,7 @@ impl App {
         }
         if let Some(m) = p.menu {
             d.hits.clear();
-            d.rect(r(960.0, 0.0, 640.0, 900.0), 0.0, 0x101622f7);
+            d.rect(r(960.0, 0.0, 640.0, 900.0), 0.0, 0x161616f7);
             d.text(match m { Menu::Audio => "Audio", Menu::Subs => "Subtitles", Menu::Online => "Online subtitles", Menu::Speed => "Speed", Menu::Skips => "Skips" }, 1002.0, 70.0, 34.0, W::B, WHITE, A::L, 540.0);
             let cur = p.cur.min(rows.len().max(1) - 1);
             let s = window(cur, rows.len(), 9, 4);
@@ -1512,7 +1512,7 @@ impl App {
                 }
                 d.hit(b, 2, i)
             }
-            d.text(if m == Menu::Skips || m == Menu::Subs { "OK: choose   ·   Left/Right: adjust   ·   Back: close" } else { "OK: choose   ·   Back: close" }, 1002.0, 858.0, 17.0, W::R, 0xacb4c6ff, A::L, 556.0);
+            d.text(if m == Menu::Skips || m == Menu::Subs { "OK: choose   ·   Left/Right: adjust   ·   Back: close" } else { "OK: choose   ·   Back: close" }, 1002.0, 858.0, 17.0, W::R, 0xb4b4b4ff, A::L, 556.0);
         }
         if !p.num.0.is_empty() {
             let n = p.num.0.parse::<usize>().unwrap_or(0);
@@ -1523,8 +1523,8 @@ impl App {
         let t = self.t;
         let Some(p) = &self.player else { return };
         let hit = |f: F| ALL.iter().position(|x| *x == f).unwrap();
-        d.vgrad(r(0.0, 0.0, 1600.0, 190.0), 0.0, 0x080b12d0, 0x080b1200);
-        d.vgrad(r(0.0, 520.0, 1600.0, 380.0), 0.0, 0x080b1200, 0x080b12f2);
+        d.vgrad(r(0.0, 0.0, 1600.0, 190.0), 0.0, 0x0b0b0bd0, 0x0b0b0b00);
+        d.vgrad(r(0.0, 520.0, 1600.0, 380.0), 0.0, 0x0b0b0b00, 0x0b0b0bf2);
         let b = r(64.0, 36.0, 136.0, 64.0);
         btn(d, b, "Back", Some("back"), p.focus == F::Back, Look::Plain);
         d.hit(b, 0, hit(F::Back));
@@ -1620,7 +1620,7 @@ impl App {
         }
         if p.mark(t) {
             let b = r(1294.0, 489.0, 242.0, 48.0);
-            d.bordered(b, 24.0, 0x12141c99, 1.0, 0xffffff38);
+            d.bordered(b, 24.0, 0x14141499, 1.0, 0xffffff38);
             d.icon("timer", b.x + 34.0, b.mid(), 20.0, 0xffffffb0);
             d.text("Mark intro", b.x + 54.0, b.mid(), 19.0, W::M, 0xffffffb0, A::L, 200.0);
             d.hit(b, 0, hit(F::Skips))

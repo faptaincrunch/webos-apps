@@ -11,7 +11,9 @@ use crate::util::{fold, hm, now, span};
 
 const ROWS: usize = 6;
 const SPAN: i64 = 2 * 3600;
-const BAR: [(&str, &str); 6] = [("Channels", "left"), ("Find channel", "search"), ("Channel options", "star"), ("Multiview", "grid"), ("Now", "clock"), ("Full screen", "pip")];
+const BAR: [(&str, &str); 7] = [("Channels", "left"), ("Find channel", "search"), ("Channel options", "star"), ("Multiview", "grid"), ("Now", "clock"), ("Full screen", "pip"), ("Home", "home")];
+const HOME: usize = 6;
+const NO_PICTURE: &str = "No picture on this channel.";
 
 #[derive(Clone, PartialEq, Debug)]
 enum Do {
@@ -167,7 +169,7 @@ impl Guide {
                 self.open = false;
                 if self.on.as_ref().is_none_or(|c| self.tries >= a.live_urls(c).len()) {
                     self.open = true;
-                    self.state = "No picture on this channel.".into()
+                    self.state = NO_PICTURE.into()
                 }
             }
             _ => return,
@@ -266,6 +268,12 @@ impl Guide {
             (Key::Back, _) if !self.query.is_empty() => {
                 self.query.clear();
                 self.fill(a)
+            }
+            // Back to the channel that is on, full screen. The Home button leaves the guide.
+            (Key::Back, _) if self.on.is_some() && self.state != NO_PICTURE => self.full(a),
+            (Key::Ok, 0) if self.x == HOME => {
+                a.open_tab(0);
+                return false;
             }
             (Key::Back | Key::Stop, _) => {
                 if let (Some(c), Some(l)) = (self.list.get(self.cur), a.home.live.clone())
@@ -485,8 +493,8 @@ impl Guide {
         d.rect(SCREEN, 0.0, BG);
         let t = now();
         // prévia
-        d.rect(PREVIEW.grow(3.0), 14.0, 0x263244ff);
-        d.rect(PREVIEW, 12.0, 0x0c111cff);
+        d.rect(PREVIEW.grow(3.0), 14.0, 0x313131ff);
+        d.rect(PREVIEW, 12.0, 0x111111ff);
         // The picture itself is a button too, loading or not.
         d.hit(PREVIEW, 0, 5);
         if self.state == "on" {
@@ -507,7 +515,7 @@ impl Guide {
                 d.para(&p.desc, 600.0, 194.0, 19.0, W::R, DIM, 910.0, 2, 27.0);
             }
             if let Some(n) = nx {
-                d.text(&format!("Up next · {} · {}", hm(n.start), n.title), 600.0, 246.0, 19.0, W::R, 0xacb4c6ff, A::L, 910.0);
+                d.text(&format!("Up next · {} · {}", hm(n.start), n.title), 600.0, 246.0, 19.0, W::R, 0xb4b4b4ff, A::L, 910.0);
             }
         }
         d.text(&hm(t), 1520.0, 76.0, 22.0, W::M, WHITE, A::R, 100.0);
@@ -526,7 +534,7 @@ impl Guide {
         let (sx, sw) = (440.0, 1080.0);
         let px = |s: i64| sx + sw * (s - t0) as f32 / SPAN as f32;
         for i in 0..SPAN / 1800 {
-            d.text(&hm(t0 + 1800 * i), px(t0 + 1800 * i) + 14.0, 356.0, 23.0, W::M, 0xacb4c6ff, A::L, 170.0);
+            d.text(&hm(t0 + 1800 * i), px(t0 + 1800 * i) + 14.0, 356.0, 23.0, W::M, 0xb4b4b4ff, A::L, 170.0);
         }
         let label = if self.query.is_empty() { a.home.menu.iter().find(|m| m.id == a.home.mode).map_or("Channels".into(), |m| m.name.clone()) } else { format!("Search: {}", self.query) };
         d.text(&label, 80.0, 358.0, 20.0, W::B, WHITE, A::L, 340.0);
@@ -562,10 +570,10 @@ impl Guide {
             d.clip(Some(r(sx, y, sw, 72.0)));
             d.hit(r(sx, y, sw, 72.0), 1, i);
             // O fundo vai sempre de ponta a ponta: falha na programação não vira buraco.
-            d.rect(r(sx, y, sw, 72.0), 10.0, 0x111824ff);
+            d.rect(r(sx, y, sw, 72.0), 10.0, 0x171717ff);
             match g.as_ref().filter(|g| !g.is_empty()) {
                 None => {
-                    d.text(if g.is_some() { "No guide information" } else { "Loading…" }, sx + 14.0, y + 36.0, 23.0, W::R, 0x7f899bff, A::L, 400.0);
+                    d.text(if g.is_some() { "No guide information" } else { "Loading…" }, sx + 14.0, y + 36.0, 23.0, W::R, 0x888888ff, A::L, 400.0);
                 }
                 Some(g) => {
                     for p in g.iter().filter(|p| p.stop > t0 && p.start < t0 + SPAN) {
@@ -573,7 +581,7 @@ impl Guide {
                         let gap = if p.stop >= t0 + SPAN { 0.0 } else { 4.0 };
                         let q = r(x0, y, (x1 - x0 - gap).max(2.0), 72.0);
                         let live = p.start <= t && p.stop > t;
-                        d.rect(q, 10.0, if live { 0x391627ff } else if p.stop <= t { 0x0f1520ff } else { 0x182030ff });
+                        d.rect(q, 10.0, if live { 0x391627ff } else if p.stop <= t { 0x151515ff } else { 0x1f1f1fff });
                         if live {
                             d.rect(r(q.x + 6.0, q.bottom() - 4.0, (q.w - 12.0) * ((t - p.start.max(t0)) as f32 / (p.stop.min(t0 + SPAN) - p.start.max(t0)).max(1) as f32), 4.0), 2.0, PINK)
                         }
@@ -581,9 +589,9 @@ impl Guide {
                             // The current time, behind the text so titles stay readable.
                             d.rect(r(px(t) - 1.5, y, 3.0, 72.0), 0.0, PINK)
                         }
-                        let tc = if p.stop <= t { 0x7f899bff } else { WHITE };
+                        let tc = if p.stop <= t { 0x888888ff } else { WHITE };
                         d.text(&p.title, q.x + 14.0, y + 25.0, 25.0, W::M, tc, A::L, q.w - 24.0);
-                        d.text(&span(p.start, p.stop), q.x + 14.0, y + 52.0, 19.0, W::R, 0xc4cbdaff, A::L, q.w - 24.0);
+                        d.text(&span(p.start, p.stop), q.x + 14.0, y + 52.0, 19.0, W::R, 0xcbcbcbff, A::L, q.w - 24.0);
                     }
                 }
             }
@@ -592,12 +600,12 @@ impl Guide {
         if self.list.is_empty() {
             d.text(if self.query.is_empty() { "No channels in this list. Open Channels to choose another." } else { "No channels found. Press Back to clear the search." }, 80.0, 420.0, 22.0, W::R, DIM, A::L, 1200.0);
         }
-        d.text(&format!("{} / {}", (self.cur + 1).min(self.list.len()), self.list.len()), 1520.0, 878.0, 16.0, W::R, 0xacb4c6ff, A::R, 200.0);
-        d.text("OK: full screen · Left/Right: time · Red: favorite · Green: options · Blue: multiview", 80.0, 878.0, 16.0, W::R, 0x8c96a8ff, A::L, 1200.0);
+        d.text(&format!("{} / {}", (self.cur + 1).min(self.list.len()), self.list.len()), 1520.0, 878.0, 16.0, W::R, 0xb4b4b4ff, A::R, 200.0);
+        d.text("OK: full screen · Back: return to channel · Left/Right: time · Red: favorite · Green: options · Blue: multiview", 80.0, 878.0, 16.0, W::R, 0x959595ff, A::L, 1200.0);
         if let Some(p) = &self.panel {
             d.hits.clear();
-            d.rect(SCREEN, 0.0, 0x00040ab3);
-            d.rect(r(0.0, 0.0, 690.0, 900.0), 0.0, 0x0c111cff);
+            d.rect(SCREEN, 0.0, 0x040404b3);
+            d.rect(r(0.0, 0.0, 690.0, 900.0), 0.0, 0x111111ff);
             d.text(&p.title, 42.0, 64.0, 30.0, W::B, WHITE, A::L, 600.0);
             let s = window(p.cur, p.rows.len(), 9, 4);
             for (j, (n, on, _)) in p.rows.iter().enumerate().skip(s).take(9) {
@@ -609,7 +617,7 @@ impl Guide {
                 }
                 d.hit(b, 2, j)
             }
-            d.text(&format!("{} / {}  ·  OK to choose  ·  Back to close", p.cur + 1, p.rows.len()), 42.0, 855.0, 18.0, W::R, 0xd5dbe6ff, A::L, 600.0);
+            d.text(&format!("{} / {}  ·  OK to choose  ·  Back to close", p.cur + 1, p.rows.len()), 42.0, 855.0, 18.0, W::R, 0xdbdbdbff, A::L, 600.0);
         }
         if let Some(k) = &self.kbd {
             ask_draw(d, match k.ask { Ask::Search => "Find channel", Ask::New => "New group", _ => "Rename group" }, &k.text, k.y, k.x)
@@ -623,9 +631,9 @@ impl Guide {
 /// Caixa de texto com teclado, por cima da tela atual.
 pub fn ask_draw(d: &mut Dl, title: &str, text: &str, y: usize, x: usize) {
     d.hits.clear();
-    d.rect(SCREEN, 0.0, 0x00040acc);
+    d.rect(SCREEN, 0.0, 0x040404cc);
     let b = r(250.0, 180.0, 1100.0, 520.0);
-    d.bordered(b, 18.0, 0x101622ff, 1.0, 0x263244ff);
+    d.bordered(b, 18.0, 0x161616ff, 1.0, 0x313131ff);
     d.text(title, 290.0, 235.0, 34.0, W::B, WHITE, A::L, 900.0);
     kb_draw(d, 290.0, 280.0, 1020.0, text, "Type a name", 0, (y < 3).then_some((y, x)));
     for (i, l) in ["Done", "Cancel"].iter().enumerate() {
